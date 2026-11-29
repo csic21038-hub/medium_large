@@ -6,7 +6,7 @@ Static storefront connected to GitHub and Supabase, with a guarded Stripe Checko
 
 ## Supabase
 
-The SQL migration is `supabase/migrations/202611290001_storefront.sql`. It creates the editable product catalog, order records, webhook event idempotency table, and RLS policies. The browser uses only the project's publishable key in `site-config.js`; never put a Supabase secret/service-role key or Stripe key in this repository.
+The SQL migrations in `supabase/migrations/` create the editable product catalog, order records, webhook event idempotency table, and RLS policies. The browser uses only the project's publishable key in `site-config.js`; never put a Supabase secret/service-role key or Stripe key in this repository.
 
 To use the editor:
 
@@ -24,5 +24,7 @@ The checkout button stays disabled by default. The server-side functions are in 
 - `STRIPE_WEBHOOK_SECRET` — the signing secret for the deployed `stripe-webhook` function.
 - `CHECKOUT_ORIGIN` — the exact HTTPS origin of the published storefront, without a trailing slash.
 - `CHECKOUT_ENABLED=true` — set only after checkout and webhook configuration are complete.
+
+The webhook endpoint after deployment is `https://nnqtlogxwdpncqrayjtm.supabase.co/functions/v1/stripe-webhook`. Register it in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `checkout.session.async_payment_failed`, then save the endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`.
 
 Create a Stripe sandbox for development. The connected Stripe account currently available to the project is live mode; do not use its live key for development. Configure the site URL in `site-config.js` and set `stripeCheckoutEnabled: true` only after the functions and webhook are deployed and verified.
