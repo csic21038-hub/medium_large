@@ -360,6 +360,12 @@
       toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
     }
 
+    function escapeProductText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
     function renderGrid() {
       const q = state.search.trim().toLowerCase();
       const filtered = PRODUCTS.filter(p => {
@@ -376,25 +382,32 @@
       emptyMsgEl.classList.add('hidden');
 
       gridEl.innerHTML = filtered.map(p => {
+        const safeTitle = escapeProductText(p.title);
+        const safeBadge = escapeProductText(p.badge);
+        const safeId = escapeProductText(p.id);
+        const safeImage = escapeProductText(p.image);
+        const safePriceLabel = escapeProductText(p.priceLabel);
+        const safeSize = escapeProductText(p.size);
+        const safeMaterial = escapeProductText(p.material);
         const media = p.image
-          ? `<img src="${p.image}" alt="${p.title}" class="w-full h-full object-cover" />`
+          ? `<img src="${safeImage}" alt="${safeTitle}" class="w-full h-full object-cover" />`
           : `<div class="w-full h-full flex flex-col items-center justify-center bg-neutral-100 text-neutral-400 text-xs uppercase tracking-editorial p-6 text-center">
                <span>MEDIUM LARGE</span>
                <span class="mt-1 text-[10px]">PREPARING NEXT OBJECT</span>
              </div>`;
         return `
-          <article class="product-card group cursor-pointer" data-product-id="${p.id}">
+          <article class="product-card group cursor-pointer" data-product-id="${safeId}">
             <div class="card-img-wrap relative aspect-[3/2] bg-neutral-100 overflow-hidden mb-3">
               ${media}
               <span class="absolute top-3 left-3 bg-white/90 text-[#111111] text-[10px] uppercase tracking-editorial px-2.5 py-1">
-                ${p.badge}
+                ${safeBadge}
               </span>
             </div>
             <div class="flex items-baseline justify-between gap-2 text-sm">
-              <h3 class="font-normal group-hover:underline underline-offset-4">${p.title}</h3>
-              <span class="text-neutral-600 whitespace-nowrap">${p.priceLabel}</span>
+              <h3 class="font-normal group-hover:underline underline-offset-4">${safeTitle}</h3>
+              <span class="text-neutral-600 whitespace-nowrap">${safePriceLabel}</span>
             </div>
-            <p class="text-xs text-neutral-400 mt-1">${p.size} ・ ${p.material}</p>
+            <p class="text-xs text-neutral-400 mt-1">${safeSize} ・ ${safeMaterial}</p>
           </article>
         `;
       }).join('');
@@ -414,15 +427,15 @@
 
       cartItemsEl.innerHTML = state.cart.map(item => `
         <div class="flex gap-4 border-b border-neutral-100 pb-4">
-          <img src="${item.image}" alt="${item.title}" class="w-20 h-20 object-cover bg-neutral-100 flex-shrink-0" />
+          <img src="${escapeProductText(item.image)}" alt="${escapeProductText(item.title)}" class="w-20 h-20 object-cover bg-neutral-100 flex-shrink-0" />
           <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium truncate">${item.title}</p>
-            <p class="text-xs text-neutral-500 mt-0.5">${item.size} ・ ¥${item.price.toLocaleString('ja-JP')}</p>
+            <p class="text-sm font-medium truncate">${escapeProductText(item.title)}</p>
+            <p class="text-xs text-neutral-500 mt-0.5">${escapeProductText(item.size)} ・ ¥${item.price.toLocaleString('ja-JP')}</p>
             <div class="flex items-center gap-3 mt-3">
-              <button type="button" data-cart-action="dec" data-id="${item.id}" class="w-6 h-6 border border-neutral-300 text-xs">−</button>
+              <button type="button" data-cart-action="dec" data-id="${escapeProductText(item.id)}" class="w-6 h-6 border border-neutral-300 text-xs">−</button>
               <span class="text-xs">${item.qty}</span>
-              <button type="button" data-cart-action="inc" data-id="${item.id}" class="w-6 h-6 border border-neutral-300 text-xs">+</button>
-              <button type="button" data-cart-action="remove" data-id="${item.id}" class="ml-auto text-[11px] text-neutral-400 hover:text-black underline">削除</button>
+              <button type="button" data-cart-action="inc" data-id="${escapeProductText(item.id)}" class="w-6 h-6 border border-neutral-300 text-xs">+</button>
+              <button type="button" data-cart-action="remove" data-id="${escapeProductText(item.id)}" class="ml-auto text-[11px] text-neutral-400 hover:text-black underline">削除</button>
             </div>
           </div>
         </div>
@@ -458,8 +471,8 @@
       document.getElementById('modal-price').textContent = p.priceLabel;
       document.getElementById('modal-specs').innerHTML = `
         <p><span class="text-neutral-400 inline-block w-24">制作</span> Medium large</p>
-        <p><span class="text-neutral-400 inline-block w-24">サイズ</span> ${p.size}</p>
-        <p><span class="text-neutral-400 inline-block w-24">素材</span> ${p.material}</p>
+        <p><span class="text-neutral-400 inline-block w-24">サイズ</span> ${escapeProductText(p.size)}</p>
+        <p><span class="text-neutral-400 inline-block w-24">素材</span> ${escapeProductText(p.material)}</p>
       `;
       const addBtn = document.getElementById('modal-add-cart-btn');
       addBtn.textContent = p.status === 'available' ? 'ADD TO CART' : 'COMING SOON';
