@@ -60,7 +60,8 @@
     const fields = [
       ['title', '作品名', 'text'], ['price', '価格（円）', 'number'],
       ['badge', 'バッジ', 'text'], ['size', 'サイズ', 'text'],
-      ['material', '素材', 'text'], ['category', 'カテゴリ', 'text']
+      ['material', '素材', 'text'], ['category', 'カテゴリ', 'text'],
+      ['description', '説明', 'text']
     ];
     return `<form class="editor-product grid sm:grid-cols-2 gap-2 border border-neutral-200 p-3" data-product-id="${escapeHtml(product.id)}">
       <p class="sm:col-span-2 text-[10px] uppercase tracking-editorial text-neutral-400">${escapeHtml(product.id)}</p>
@@ -149,7 +150,7 @@
     }
     const patch = {
       title: values.title.trim(), price, badge: values.badge.trim(), size: values.size.trim(),
-      material: values.material.trim(), category: values.category.trim(), status: values.status,
+      material: values.material.trim(), category: values.category.trim(), description: values.description.trim(), status: values.status,
       is_published: form.elements.is_published.checked, updated_at: new Date().toISOString()
     };
     const { error } = await supabase.from('store_products').update(patch).eq('id', form.dataset.productId);
