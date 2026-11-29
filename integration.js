@@ -8,6 +8,40 @@
   const loginButton = document.getElementById('editor-login');
   const signupButton = document.getElementById('editor-signup');
   const logoutButton = document.getElementById('editor-logout');
+  const defaultMenuItems = [
+    { label: 'HOME', href: '#top' },
+    { label: 'SCULPTURE', href: '#sculpture' },
+    { label: 'ABOUT', href: '#about' },
+    { label: 'GET IN TOUCH', href: '#contact' }
+  ];
+  const defaultPageContent = {
+    home_announcement_1: 'MEDIUM LARGE — SCULPTURE & OBJECTS',
+    home_announcement_2: '《ESQUE》 XL (1.8M) AVAILABLE',
+    home_announcement_3: 'INQUIRIES: MEDIUM.LARGE0407@GMAIL.COM',
+    home_shop_heading: 'SHOP SCULPTURE',
+    about_heading: 'ABOUT MEDIUM LARGE',
+    about_body: '建築・空間に留まらず、曖昧さや既存の価値観の揺らぎを求め、創作を続けている。',
+    about_work_label: 'MAIN WORK',
+    about_work_title: '彫刻 / Sculpture《esque》XL',
+    about_work_detail: '高さ 1.8m ・ ¥250,000',
+    about_material_label: 'MATERIALS',
+    about_material_title: 'PLAフィラメント',
+    about_material_detail: 'Materials: PLA filament'
+  };
+  const pageContentFields = [
+    ['home_announcement_1', 'HOME：上部のお知らせ 1'],
+    ['home_announcement_2', 'HOME：上部のお知らせ 2'],
+    ['home_announcement_3', 'HOME：上部のお知らせ 3'],
+    ['home_shop_heading', 'HOME：作品一覧の見出し'],
+    ['about_heading', 'ABOUT：見出し'],
+    ['about_body', 'ABOUT：紹介文'],
+    ['about_work_label', 'ABOUT：作品カードの小見出し'],
+    ['about_work_title', 'ABOUT：作品名'],
+    ['about_work_detail', 'ABOUT：作品の説明'],
+    ['about_material_label', 'ABOUT：素材カードの小見出し'],
+    ['about_material_title', 'ABOUT：素材名'],
+    ['about_material_detail', 'ABOUT：素材の説明']
+  ];
 
   if (!config || !window.supabase?.createClient) {
     console.warn('Supabase configuration is unavailable; the local catalog is shown.');
@@ -26,7 +60,7 @@
   async function loadProducts() {
     const { data, error } = await supabase
       .from('store_products')
-      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,sort_order,is_published,checkout_enabled,shipping_mode')
+      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,image_url,sort_order,is_published,checkout_enabled,shipping_mode')
       .eq('is_published', true)
       .order('sort_order');
 
@@ -41,6 +75,7 @@
       return {
         ...fallback,
         ...row,
+        image: row.image_url || fallback.image || '',
         materialGroup: row.material_group,
         priceLabel: priceLabel(row.price),
         keywords: Array.isArray(row.keywords) ? row.keywords.join(' ') : String(row.keywords || '')
@@ -60,19 +95,117 @@
     })[char]);
   }
 
-  function editorRow(product) {
+  function safeMenuHref(value) {
+    const href = String(value || '').trim();
+    if (/^#[A-Za-z][\w:-]*$/.test(href)) return href;
+    try {
+      const url = new URL(href);
+      return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? href : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function cleanMenuItems(items) {
+    if (!Array.isArray(items)) return defaultMenuItems;
+    return items.slice(0, 20).map((item) => ({
+      label: String(item?.label || '').trim().slice(0, 60),
+      href: safeMenuHref(item?.href)
+    })).filter((item) => item.label && item.href);
+  }
+
+  function applyMenuItems(items) {
+    const nav = document.getElementById('menu-navigation');
+    if (!nav) return;
+    const menu = cleanMenuItems(items);
+    nav.innerHTML = menu.map((item) =>
+      `<a href="${escapeHtml(item.href)}" class="menu-drawer-link py-1.5 hover:opacity-60 transition-opacity">${escapeHtml(item.label)}</a>`
+    ).join('');
+  }
+
+  async function loadMenuItems() {
+    const { data, error } = await supabase.from('storefront_settings').select('menu_items,page_content').eq('id', 'main').maybeSingle();
+    if (error) {
+      console.warn('Saved menu items could not be loaded.', error.message);
+      return;
+    }
+    applyMenuItems(data?.menu_items || defaultMenuItems);
+    applyPageContent(data?.page_content || {});
+  }
+
+  function cleanPageContent(content) {
+    return Object.fromEntries(Object.entries(defaultPageContent).map(([key, fallback]) => {
+      const value = typeof content?.[key] === 'string' ? content[key] : fallback;
+      return [key, value.slice(0, 1500)];
+    }));
+  }
+
+  function applyPageContent(content) {
+    const values = cleanPageContent(content);
+    Object.entries(values).forEach(([key, value]) => {
+      const element = document.getElementById(`content-${key}`);
+      if (element) element.textContent = value;
+    });
+  }
+
+  function pageContentEditor(content = defaultPageContent) {
+    const values = cleanPageContent(content);
+    return `<section class="mb-8 border border-neutral-200 p-4" aria-label="HOMEとABOUTの内容編集">
+      <h3 class="text-xs uppercase tracking-editorial font-medium">HOME / ABOUT の内容を編集</h3>
+      <p class="my-2 text-xs text-neutral-500">ホーム画面上部のお知らせとABOUTの紹介文・作品情報を変更できます。説明文は各ページにそのまま表示されます。</p>
+      <form data-page-content class="grid sm:grid-cols-2 gap-2">
+        ${pageContentFields.map(([key, label]) => `<label class="text-xs text-neutral-500 ${key === 'about_body' ? 'sm:col-span-2' : ''}">${label}${key === 'about_body'
+          ? `<textarea name="${key}" maxlength="1500" rows="4" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900">${escapeHtml(values[key])}</textarea>`
+          : `<input name="${key}" maxlength="1500" value="${escapeHtml(values[key])}" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" />`}</label>`).join('')}
+        <button class="sm:col-span-2 bg-black px-4 py-2 text-xs text-white">HOME / ABOUT を保存</button>
+      </form>
+    </section>`;
+  }
+
+  function menuEditorRow(item = { label: '', href: '' }) {
+    return `<div data-menu-row class="grid sm:grid-cols-[1fr_1fr_auto] gap-2 border border-neutral-200 p-3">
+      <label class="text-xs text-neutral-500">表示する名前<input name="menu_label" maxlength="60" value="${escapeHtml(item.label)}" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+      <label class="text-xs text-neutral-500">リンク先（例: #about）<input name="menu_href" value="${escapeHtml(item.href)}" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+      <button type="button" data-remove-menu-item class="self-end border border-neutral-300 px-3 py-2 text-xs hover:bg-neutral-50">項目を削除</button>
+    </div>`;
+  }
+
+  function editorRow(product, isNew = false, index = 0, total = 0) {
     const fields = [
       ['title', '作品名', 'text'], ['price', '価格（円）', 'number'],
       ['badge', 'バッジ', 'text'], ['size', 'サイズ', 'text'],
       ['material', '素材', 'text'], ['category', 'カテゴリ', 'text'],
       ['description', '説明', 'text']
     ];
-    return `<form class="editor-product grid sm:grid-cols-2 gap-2 border border-neutral-200 p-3" data-product-id="${escapeHtml(product.id)}">
-      <p class="sm:col-span-2 text-[10px] uppercase tracking-editorial text-neutral-400">${escapeHtml(product.id)}</p>
-      ${fields.map(([name, label, type]) => `<label class="text-xs text-neutral-500">${label}<input name="${name}" type="${type}" ${type === 'number' ? 'min="0" step="1"' : ''} value="${escapeHtml(product[name])}" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>`).join('')}
+    return `<form class="editor-product grid sm:grid-cols-2 gap-2 border border-neutral-200 p-3" ${isNew ? 'data-new-product="true"' : `data-product-id="${escapeHtml(product.id)}"`}>
+      <div class="sm:col-span-2 flex items-center justify-between gap-3">
+        <p class="text-[10px] uppercase tracking-editorial text-neutral-400">${isNew ? '新しい作品' : escapeHtml(product.id)}</p>
+        ${isNew ? '' : `<div class="flex items-center gap-3">
+          <div class="flex items-center gap-1">
+            <button type="button" data-move-product="up" aria-label="作品を上へ移動" ${index === 0 ? 'disabled' : ''} class="border border-neutral-300 px-2 py-1 text-xs disabled:opacity-30">↑ 上へ</button>
+            <button type="button" data-move-product="down" aria-label="作品を下へ移動" ${index === total - 1 ? 'disabled' : ''} class="border border-neutral-300 px-2 py-1 text-xs disabled:opacity-30">↓ 下へ</button>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-neutral-600"><input type="checkbox" data-select-product />削除対象に選択</label>
+        </div>`}
+      </div>
+      ${fields.map(([name, label, type]) => `<label class="text-xs text-neutral-500">${label}<input name="${name}" type="${type}" ${type === 'number' ? 'min="0" step="1"' : ''} value="${escapeHtml(product[name])}" ${['title', 'price'].includes(name) ? 'required' : ''} class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>`).join('')}
+      <input type="hidden" name="image_url" value="${escapeHtml(product.image_url || '')}" />
+      <div class="sm:col-span-2">
+        <p class="text-xs text-neutral-500 mb-1">作品画像</p>
+        <label data-image-drop class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-neutral-300 bg-neutral-50 p-3 text-center text-xs text-neutral-500 hover:border-neutral-500">
+          <img data-image-preview src="${escapeHtml(product.image_url || product.image || '')}" alt="画像プレビュー" class="${product.image_url || product.image ? '' : 'hidden'} max-h-36 max-w-full object-contain" />
+          <span data-image-prompt>${product.image_url || product.image ? '画像をドロップ、またはクリックして変更' : 'ここに画像をドラッグ＆ドロップ\nまたはクリックして選択'}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-image-file class="sr-only" />
+        </label>
+        <p data-image-status class="mt-1 text-[11px] text-neutral-400">JPEG / PNG / WebP / AVIF・5MBまで</p>
+      </div>
       <label class="text-xs text-neutral-500">公開状態<select name="status" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900"><option value="available" ${product.status === 'available' ? 'selected' : ''}>販売中</option><option value="preparing" ${product.status === 'preparing' ? 'selected' : ''}>準備中</option><option value="sold_out" ${product.status === 'sold_out' ? 'selected' : ''}>売り切れ</option></select></label>
+      <label class="text-xs text-neutral-500">素材の種類<select name="material_group" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900"><option value="pla" ${product.material_group === 'pla' ? 'selected' : ''}>PLA</option><option value="concrete" ${product.material_group === 'concrete' ? 'selected' : ''}>コンクリート</option></select></label>
       <label class="text-xs text-neutral-500 flex items-center gap-2 pt-5"><input name="is_published" type="checkbox" ${product.is_published ? 'checked' : ''} />サイトに表示</label>
-      <button class="sm:col-span-2 bg-black text-white px-4 py-2 text-xs uppercase tracking-editorial">保存</button>
+      <div class="sm:col-span-2 grid grid-cols-[1fr_auto] gap-2">
+        <button class="bg-black text-white px-4 py-2 text-xs uppercase tracking-editorial">${isNew ? '作品を追加' : '保存'}</button>
+        ${isNew ? '' : '<button type="button" data-delete-product class="border border-red-300 text-red-700 px-4 py-2 text-xs hover:bg-red-50">削除</button>'}
+      </div>
     </form>`;
   }
 
@@ -96,14 +229,122 @@
     statusEl.textContent = `管理者としてログイン中: ${user.email || ''}`;
     const { data, error } = await supabase
       .from('store_products')
-      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,sort_order,is_published,checkout_enabled,shipping_mode')
+      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,image_url,sort_order,is_published,checkout_enabled,shipping_mode')
       .order('sort_order');
     if (error) {
       statusEl.textContent = `作品一覧を読み込めませんでした: ${error.message}`;
       return;
     }
-    editorProducts.innerHTML = (data || []).map(editorRow).join('');
+    const newProductForm = editorRow({
+      title: '', price: '', badge: '', size: '', material: '', category: 'SCULPTURE / 彫刻',
+      description: '', status: 'preparing', is_published: true, material_group: 'pla'
+    }, true);
+    const { data: settings, error: settingsError } = await supabase.from('storefront_settings').select('menu_items,page_content').eq('id', 'main').maybeSingle();
+    if (settingsError) {
+      statusEl.textContent = `メニュー設定を読み込めませんでした: ${settingsError.message}`;
+      return;
+    }
+    const menuItems = cleanMenuItems(settings?.menu_items || defaultMenuItems);
+    editorProducts.innerHTML = `${pageContentEditor(settings?.page_content || {})}
+      <section class="mb-8 border border-neutral-200 p-4" aria-label="サイトメニューの編集">
+        <h3 class="text-xs uppercase tracking-editorial font-medium">三本線メニューを編集</h3>
+        <p class="my-2 text-xs text-neutral-500">表示名とリンク先を変更できます。リンク先には #about のようなページ内リンク、または https:// や mailto: のURLを入力してください。</p>
+        <form data-menu-settings class="space-y-2">${menuItems.map((item) => menuEditorRow(item)).join('')}
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button type="button" data-add-menu-item class="border border-neutral-300 px-3 py-2 text-xs">項目を追加</button>
+            <button class="bg-black px-4 py-2 text-xs text-white">メニューを保存</button>
+          </div>
+        </form>
+      </section>
+      <h3 class="text-xs uppercase tracking-editorial font-medium">新しい作品を登録</h3>
+      <p class="text-xs text-neutral-500">タイトルと価格は必須です。説明は入力すると商品一覧と詳細画面に表示されます。</p>
+      ${newProductForm}<div class="pt-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 class="text-xs uppercase tracking-editorial font-medium">登録済みの作品</h3>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-2 text-xs text-neutral-600"><input type="checkbox" data-select-all-products />すべて選択</label>
+          <button type="button" data-delete-selected-products disabled class="border border-red-300 text-red-700 px-3 py-2 text-xs disabled:opacity-40">選択した作品を削除（0）</button>
+        </div>
+      </div>
+      <p class="pb-2 text-xs text-neutral-500">「上へ」「下へ」で公開サイトの表示順を変更できます。</p>
+      ${(data || []).map((product, index, products) => editorRow(product, false, index, products.length)).join('')}`;
+    updateBulkDeleteControls();
   }
+
+  function updateBulkDeleteControls() {
+    const checkboxes = [...editorProducts.querySelectorAll('[data-select-product]')];
+    const selected = checkboxes.filter((checkbox) => checkbox.checked);
+    const selectAll = editorProducts.querySelector('[data-select-all-products]');
+    const deleteSelected = editorProducts.querySelector('[data-delete-selected-products]');
+    if (!selectAll || !deleteSelected) return;
+    selectAll.checked = checkboxes.length > 0 && selected.length === checkboxes.length;
+    selectAll.indeterminate = selected.length > 0 && selected.length < checkboxes.length;
+    deleteSelected.disabled = selected.length === 0;
+    deleteSelected.textContent = `選択した作品を削除（${selected.length}）`;
+  }
+
+  editorProducts.addEventListener('change', (event) => {
+    if (event.target.matches('[data-image-file]') && event.target.files?.[0]) {
+      void uploadProductImage(event.target.closest('.editor-product'), event.target.files[0]);
+    }
+    if (event.target.matches('[data-select-all-products]')) {
+      editorProducts.querySelectorAll('[data-select-product]').forEach((checkbox) => {
+        checkbox.checked = event.target.checked;
+      });
+    }
+    if (event.target.matches('[data-select-product], [data-select-all-products]')) {
+      updateBulkDeleteControls();
+    }
+  });
+
+  async function uploadProductImage(form, file) {
+    if (!form) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+    const imageStatus = form.querySelector('[data-image-status]');
+    if (!allowedTypes.includes(file.type)) {
+      imageStatus.textContent = 'JPEG、PNG、WebP、AVIF形式の画像を選んでください。';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      imageStatus.textContent = '画像は5MB以下にしてください。';
+      return;
+    }
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' })[file.type];
+    const path = `${crypto.randomUUID()}.${extension}`;
+    imageStatus.textContent = '画像をアップロードしています…';
+    const { data, error } = await supabase.storage.from('product-images').upload(path, file, {
+      contentType: file.type, cacheControl: '3600', upsert: false
+    });
+    if (error) {
+      imageStatus.textContent = `アップロードできませんでした: ${error.message}`;
+      return;
+    }
+    const { data: publicFile } = supabase.storage.from('product-images').getPublicUrl(data.path);
+    form.elements.image_url.value = publicFile.publicUrl;
+    const preview = form.querySelector('[data-image-preview]');
+    preview.src = publicFile.publicUrl;
+    preview.classList.remove('hidden');
+    form.querySelector('[data-image-prompt]').textContent = '画像をドロップ、またはクリックして変更';
+    imageStatus.textContent = 'アップロードしました。作品を保存するとサイトに反映されます。';
+  }
+
+  editorProducts.addEventListener('dragover', (event) => {
+    const drop = event.target.closest('[data-image-drop]');
+    if (!drop) return;
+    event.preventDefault();
+    drop.classList.add('border-black', 'bg-neutral-100');
+  });
+  editorProducts.addEventListener('dragleave', (event) => {
+    const drop = event.target.closest('[data-image-drop]');
+    if (drop && !drop.contains(event.relatedTarget)) drop.classList.remove('border-black', 'bg-neutral-100');
+  });
+  editorProducts.addEventListener('drop', (event) => {
+    const drop = event.target.closest('[data-image-drop]');
+    if (!drop) return;
+    event.preventDefault();
+    drop.classList.remove('border-black', 'bg-neutral-100');
+    const file = event.dataTransfer?.files?.[0];
+    if (file) void uploadProductImage(drop.closest('.editor-product'), file);
+  });
 
   editorOpen.addEventListener('click', async () => {
     editorModal.classList.remove('hidden');
@@ -159,15 +400,183 @@
     const patch = {
       title: values.title.trim(), price, badge: values.badge.trim(), size: values.size.trim(),
       material: values.material.trim(), category: values.category.trim(), description: values.description.trim(), status: values.status,
+      material_group: values.material_group, image_url: values.image_url.trim() || null,
+      keywords: [values.title, values.size, values.material, values.category].join(' ').toLowerCase().split(/\s+/).filter(Boolean),
       is_published: form.elements.is_published.checked, updated_at: new Date().toISOString()
     };
-    const { error } = await supabase.from('store_products').update(patch).eq('id', form.dataset.productId);
+    const isNew = form.dataset.newProduct === 'true';
+    let result;
+    if (isNew) {
+      const { data: lastProduct, error: sortOrderError } = await supabase
+        .from('store_products')
+        .select('sort_order')
+        .order('sort_order', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (sortOrderError) {
+        statusEl.textContent = `並び順を確認できませんでした: ${sortOrderError.message}`;
+        return;
+      }
+      const nextSortOrder = (Number(lastProduct?.sort_order) || 0) + 1;
+      if (!Number.isSafeInteger(nextSortOrder) || nextSortOrder > 2147483647) {
+        statusEl.textContent = '商品一覧の並び順が上限に達しました。管理者にご連絡ください。';
+        return;
+      }
+      const id = `product-${crypto.randomUUID()}`;
+      result = await supabase.from('store_products').insert({
+        id, ...patch, sort_order: nextSortOrder, checkout_enabled: false, shipping_mode: 'flat_rate'
+      });
+    } else {
+      result = await supabase.from('store_products').update(patch).eq('id', form.dataset.productId);
+    }
+    const { error } = result;
     if (error) {
       statusEl.textContent = `保存できませんでした: ${error.message}`;
       return;
     }
-    statusEl.textContent = '保存しました。';
+    statusEl.textContent = isNew ? '作品を追加しました。' : '保存しました。';
     await loadProducts();
+    await refreshEditor();
+  });
+
+  editorProducts.addEventListener('submit', async (event) => {
+    const contentForm = event.target.closest('[data-page-content]');
+    if (contentForm) {
+      event.preventDefault();
+      const content = Object.fromEntries(new FormData(contentForm).entries());
+      const { error } = await supabase.from('storefront_settings')
+        .update({ page_content: content, updated_at: new Date().toISOString() }).eq('id', 'main');
+      if (error) {
+        statusEl.textContent = `ページ内容を保存できませんでした: ${error.message}`;
+        return;
+      }
+      applyPageContent(content);
+      statusEl.textContent = 'HOME / ABOUT の内容を保存しました。';
+      return;
+    }
+    const form = event.target.closest('[data-menu-settings]');
+    if (!form) return;
+    event.preventDefault();
+    const menuItems = [...form.querySelectorAll('[data-menu-row]')].map((row) => ({
+      label: row.querySelector('[name="menu_label"]').value.trim(),
+      href: row.querySelector('[name="menu_href"]').value.trim()
+    }));
+    if (!menuItems.length || menuItems.length > 20 || menuItems.some((item) => !item.label || !safeMenuHref(item.href))) {
+      statusEl.textContent = 'メニューは1〜20項目にし、各項目の表示名と有効なリンク先を入力してください。';
+      return;
+    }
+    const { error } = await supabase.from('storefront_settings')
+      .update({ menu_items: menuItems, updated_at: new Date().toISOString() }).eq('id', 'main');
+    if (error) {
+      statusEl.textContent = `メニューを保存できませんでした: ${error.message}`;
+      return;
+    }
+    applyMenuItems(menuItems);
+    statusEl.textContent = 'メニューを保存しました。サイトの三本線メニューに反映しました。';
+  });
+
+  editorProducts.addEventListener('click', async (event) => {
+    const addMenuItemButton = event.target.closest('[data-add-menu-item]');
+    if (addMenuItemButton) {
+      const rows = editorProducts.querySelectorAll('[data-menu-row]');
+      if (rows.length >= 20) {
+        statusEl.textContent = 'メニュー項目は20個までです。';
+        return;
+      }
+      addMenuItemButton.closest('[data-menu-settings]').querySelector('button[data-add-menu-item]').parentElement.insertAdjacentHTML('beforebegin', menuEditorRow());
+      return;
+    }
+    const removeMenuItemButton = event.target.closest('[data-remove-menu-item]');
+    if (removeMenuItemButton) {
+      const rows = editorProducts.querySelectorAll('[data-menu-row]');
+      if (rows.length <= 1) {
+        statusEl.textContent = 'メニュー項目は最低1つ必要です。';
+        return;
+      }
+      removeMenuItemButton.closest('[data-menu-row]').remove();
+      return;
+    }
+    const moveButton = event.target.closest('[data-move-product]');
+    if (moveButton) {
+      if (moveButton.disabled) return;
+      const forms = [...editorProducts.querySelectorAll('.editor-product[data-product-id]')];
+      const currentForm = moveButton.closest('.editor-product');
+      const currentIndex = forms.indexOf(currentForm);
+      const neighborIndex = moveButton.dataset.moveProduct === 'up' ? currentIndex - 1 : currentIndex + 1;
+      const neighborForm = forms[neighborIndex];
+      if (!currentForm || !neighborForm) return;
+
+      const reordered = [...forms];
+      [reordered[currentIndex], reordered[neighborIndex]] = [reordered[neighborIndex], reordered[currentIndex]];
+      moveButton.disabled = true;
+      statusEl.textContent = '表示順を保存しています…';
+      const updates = await Promise.all(reordered.map((form, index) =>
+        supabase.from('store_products').update({ sort_order: index + 1 }).eq('id', form.dataset.productId)
+      ));
+      const failed = updates.find((result) => result.error);
+      if (failed) {
+        statusEl.textContent = `表示順を保存できませんでした: ${failed.error.message}`;
+        await refreshEditor();
+        return;
+      }
+      statusEl.textContent = '表示順を変更しました。';
+      await loadProducts();
+      await refreshEditor();
+      return;
+    }
+
+    const deleteSelectedButton = event.target.closest('[data-delete-selected-products]');
+    if (deleteSelectedButton) {
+      const selectedForms = [...editorProducts.querySelectorAll('[data-select-product]:checked')]
+        .map((checkbox) => checkbox.closest('.editor-product'))
+        .filter(Boolean);
+      const selectedProducts = selectedForms.map((form) => ({
+        id: form.dataset.productId,
+        title: form.elements.title.value.trim() || form.dataset.productId
+      }));
+      if (!selectedProducts.length) return;
+      const names = selectedProducts.slice(0, 5).map((product) => `・${product.title}`).join('\n');
+      const more = selectedProducts.length > 5 ? `\nほか ${selectedProducts.length - 5} 件` : '';
+      if (!window.confirm(`${selectedProducts.length} 件の作品を削除しますか？\n${names}${more}\nこの操作は取り消せません。`)) return;
+
+      deleteSelectedButton.disabled = true;
+      statusEl.textContent = `選択した ${selectedProducts.length} 件を削除しています…`;
+      const ids = selectedProducts.map((product) => product.id);
+      const { error } = await supabase.from('store_products').delete().in('id', ids);
+      if (error) {
+        statusEl.textContent = `削除できませんでした: ${error.message}`;
+        updateBulkDeleteControls();
+        return;
+      }
+
+      state.cart = state.cart.filter((item) => !ids.includes(item.id));
+      renderGrid();
+      renderCart();
+      statusEl.textContent = `${selectedProducts.length} 件の作品を削除しました。`;
+      await refreshEditor();
+      return;
+    }
+
+    const deleteButton = event.target.closest('[data-delete-product]');
+    if (!deleteButton) return;
+    const form = deleteButton.closest('.editor-product');
+    const productId = form?.dataset.productId;
+    const title = form?.elements.title.value.trim() || productId;
+    if (!productId || !window.confirm(`「${title}」を削除しますか？この操作は取り消せません。`)) return;
+
+    deleteButton.disabled = true;
+    statusEl.textContent = `「${title}」を削除しています…`;
+    const { error } = await supabase.from('store_products').delete().eq('id', productId);
+    if (error) {
+      deleteButton.disabled = false;
+      statusEl.textContent = `削除できませんでした: ${error.message}`;
+      return;
+    }
+
+    state.cart = state.cart.filter((item) => item.id !== productId);
+    renderGrid();
+    renderCart();
+    statusEl.textContent = `「${title}」を削除しました。`;
     await refreshEditor();
   });
 
@@ -187,5 +596,6 @@
   };
 
   supabase.auth.onAuthStateChange(() => { void refreshEditor(); });
+  void loadMenuItems();
   void loadProducts();
 })();

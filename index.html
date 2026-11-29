@@ -33,11 +33,11 @@
   <!-- Top Announcement Bar -->
   <div class="bg-[#111111] text-white text-[10px] sm:text-[11px] tracking-editorial uppercase py-2 px-4 text-center">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
-      <span>MEDIUM LARGE — SCULPTURE &amp; OBJECTS</span>
+      <span id="content-home_announcement_1">MEDIUM LARGE — SCULPTURE &amp; OBJECTS</span>
       <span class="hidden sm:inline text-neutral-500">|</span>
-      <span>《ESQUE》 XL (1.8M) AVAILABLE</span>
+      <span id="content-home_announcement_2">《ESQUE》 XL (1.8M) AVAILABLE</span>
       <span class="hidden md:inline text-neutral-500">|</span>
-      <span class="hidden md:inline">INQUIRIES: MEDIUM.LARGE0407@GMAIL.COM</span>
+      <span id="content-home_announcement_3" class="hidden md:inline">INQUIRIES: MEDIUM.LARGE0407@GMAIL.COM</span>
     </div>
   </div>
 
@@ -88,7 +88,7 @@
 
   <!-- Full-Screen Navigation Drawer (Chop City style) -->
   <div id="menu-drawer" class="hidden fixed inset-0 z-30 bg-white pt-24 flex flex-col justify-between overflow-y-auto">
-    <nav class="max-w-7xl w-full mx-auto px-6 sm:px-8 py-8 flex flex-col gap-5 text-lg sm:text-xl uppercase tracking-[0.14em]">
+    <nav id="menu-navigation" class="max-w-7xl w-full mx-auto px-6 sm:px-8 py-8 flex flex-col gap-5 text-lg sm:text-xl uppercase tracking-[0.14em]">
       <a href="#top" class="menu-drawer-link py-1.5 hover:opacity-60 transition-opacity">HOME</a>
       <a href="#sculpture" class="menu-drawer-link py-1.5 hover:opacity-60 transition-opacity">SCULPTURE</a>
       <a href="#about" class="menu-drawer-link py-1.5 hover:opacity-60 transition-opacity">ABOUT</a>
@@ -124,7 +124,7 @@
     <section id="sculpture" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 border-t border-neutral-200">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <h2 class="text-xs uppercase tracking-editorial font-medium">
-          SHOP SCULPTURE
+          <span id="content-home_shop_heading">SHOP SCULPTURE</span>
         </h2>
         <div class="flex items-center gap-2 text-[11px] uppercase tracking-editorial">
           <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 bg-[#111111] text-white">ALL</button>
@@ -146,22 +146,22 @@
       <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
         <div class="md:col-span-4">
           <h2 class="text-xs uppercase tracking-editorial font-medium mb-3">
-            ABOUT MEDIUM LARGE
+            <span id="content-about_heading">ABOUT MEDIUM LARGE</span>
           </h2>
-          <p class="text-sm text-neutral-700 leading-relaxed">
+          <p id="content-about_body" class="text-sm text-neutral-700 leading-relaxed whitespace-pre-line">
             建築・空間に留まらず、曖昧さや既存の価値観の揺らぎを求め、創作を続けている。
           </p>
         </div>
         <div class="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
           <div class="border border-neutral-200 p-5 space-y-2">
-            <p class="text-[11px] uppercase tracking-editorial text-neutral-400">MAIN WORK</p>
-            <p class="font-medium">彫刻 / Sculpture《esque》XL</p>
-            <p class="text-neutral-600">高さ 1.8m ・ ¥250,000</p>
+            <p id="content-about_work_label" class="text-[11px] uppercase tracking-editorial text-neutral-400">MAIN WORK</p>
+            <p id="content-about_work_title" class="font-medium">彫刻 / Sculpture《esque》XL</p>
+            <p id="content-about_work_detail" class="text-neutral-600">高さ 1.8m ・ ¥250,000</p>
           </div>
           <div class="border border-neutral-200 p-5 space-y-2">
-            <p class="text-[11px] uppercase tracking-editorial text-neutral-400">MATERIALS</p>
-            <p class="font-medium">PLAフィラメント</p>
-            <p class="text-neutral-600">Materials: PLA filament</p>
+            <p id="content-about_material_label" class="text-[11px] uppercase tracking-editorial text-neutral-400">MATERIALS</p>
+            <p id="content-about_material_title" class="font-medium">PLAフィラメント</p>
+            <p id="content-about_material_detail" class="text-neutral-600">Materials: PLA filament</p>
           </div>
         </div>
       </div>
@@ -232,6 +232,7 @@
           <h3 id="modal-title" class="text-2xl font-normal"></h3>
           <p id="modal-price" class="text-lg font-medium"></p>
           <div id="modal-specs" class="text-sm text-neutral-600 space-y-1.5 border-t border-neutral-200 pt-4"></div>
+          <p id="modal-description" class="text-sm text-neutral-600 leading-relaxed whitespace-pre-line"></p>
         </div>
         <div class="space-y-3">
           <button id="modal-add-cart-btn" type="button" class="w-full bg-[#111111] text-white text-xs uppercase tracking-editorial py-3.5 hover:bg-neutral-800 transition-colors">
@@ -389,6 +390,7 @@
         const safePriceLabel = escapeProductText(p.priceLabel);
         const safeSize = escapeProductText(p.size);
         const safeMaterial = escapeProductText(p.material);
+        const safeDescription = escapeProductText(p.description || '');
         const media = p.image
           ? `<img src="${safeImage}" alt="${safeTitle}" class="w-full h-full object-cover" />`
           : `<div class="w-full h-full flex flex-col items-center justify-center bg-neutral-100 text-neutral-400 text-xs uppercase tracking-editorial p-6 text-center">
@@ -408,6 +410,7 @@
               <span class="text-neutral-600 whitespace-nowrap">${safePriceLabel}</span>
             </div>
             <p class="text-xs text-neutral-400 mt-1">${safeSize} ・ ${safeMaterial}</p>
+            ${safeDescription ? `<p class="text-xs text-neutral-600 mt-2 line-clamp-2">${safeDescription}</p>` : ''}
           </article>
         `;
       }).join('');
@@ -469,6 +472,9 @@
       document.getElementById('modal-category').textContent = p.category;
       document.getElementById('modal-title').textContent = p.title;
       document.getElementById('modal-price').textContent = p.priceLabel;
+      const description = document.getElementById('modal-description');
+      description.textContent = p.description || '';
+      description.classList.toggle('hidden', !p.description);
       document.getElementById('modal-specs').innerHTML = `
         <p><span class="text-neutral-400 inline-block w-24">制作</span> Medium large</p>
         <p><span class="text-neutral-400 inline-block w-24">サイズ</span> ${escapeProductText(p.size)}</p>
@@ -499,8 +505,8 @@
       setMenuOpen(isCurrentlyHidden);
     });
 
-    document.querySelectorAll('.menu-drawer-link').forEach(link => {
-      link.addEventListener('click', () => setMenuOpen(false));
+    menuDrawer.addEventListener('click', event => {
+      if (event.target.closest('.menu-drawer-link')) setMenuOpen(false);
     });
 
     document.getElementById('search-toggle-btn').addEventListener('click', () => {
@@ -639,6 +645,6 @@
       <button id="editor-logout" type="button" class="hidden border border-neutral-300 px-4 py-2 text-xs uppercase tracking-editorial">ログアウト</button>
     </section>
   </div>
-  <script src="./integration.js"></script>
+  <script src="./integration.js?v=20261130-page-content-editor"></script>
 </body>
 </html>

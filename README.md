@@ -10,7 +10,7 @@ Run `node server.js`, then open `http://localhost:4173/?editor=1`. Add `http://l
 
 ## Supabase
 
-The SQL migrations in `supabase/migrations/` create the editable product catalog, order records, webhook event idempotency table, and RLS policies. The browser uses only the project's publishable key in `site-config.js`; never put a Supabase secret/service-role key or Stripe key in this repository.
+The SQL migrations in `supabase/migrations/` create the editable product catalog, storefront settings, order records, webhook event idempotency table, image storage bucket, and RLS policies. The editor can change HOME and ABOUT text, hamburger menu labels and links, and product order. Product images can be dragged into the image area in the editor (JPEG, PNG, WebP, or AVIF, up to 5 MB). Images are stored in the public `product-images` bucket; only authenticated admins can upload them. The browser uses only the project's publishable key in `site-config.js`; never put a Supabase secret/service-role key or Stripe key in this repository.
 
 To use the editor:
 
