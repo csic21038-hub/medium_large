@@ -25,10 +25,6 @@ Deno.serve(async (request) => {
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
-  const { error: eventError } = await supabase.from('stripe_webhook_events').insert({ event_id: event.id, event_type: event.type });
-  if (eventError?.code === '23505') return Response.json({ received: true, duplicate: true });
-  if (eventError) return new Response('Could not record event.', { status: 500, headers: corsHeaders });
-
   if (['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed'].includes(event.type)) {
     const session = event.data.object as Stripe.Checkout.Session;
     const failed = event.type === 'checkout.session.async_payment_failed';
@@ -52,5 +48,7 @@ Deno.serve(async (request) => {
       return new Response('Could not save order.', { status: 500, headers: corsHeaders });
     }
   }
+  const { error: eventError } = await supabase.from('stripe_webhook_events').insert({ event_id: event.id, event_type: event.type });
+  if (eventError?.code !== '23505' && eventError) return new Response('Could not record event.', { status: 500, headers: corsHeaders });
   return Response.json({ received: true });
 });
