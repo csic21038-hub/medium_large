@@ -4,6 +4,10 @@ Static storefront connected to GitHub and Supabase, with a guarded Stripe Checko
 
 美術作品を販売するWebサイトです。
 
+## Local preview
+
+Run `node server.js`, then open `http://localhost:4173/?editor=1`. Add `http://localhost:4173/**` to Supabase Auth's allowed redirect URLs for local account confirmation. For a hosted site, configure its HTTPS URL there as well.
+
 ## Supabase
 
 The SQL migrations in `supabase/migrations/` create the editable product catalog, order records, webhook event idempotency table, and RLS policies. The browser uses only the project's publishable key in `site-config.js`; never put a Supabase secret/service-role key or Stripe key in this repository.
