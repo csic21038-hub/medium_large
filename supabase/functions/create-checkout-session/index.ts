@@ -8,11 +8,20 @@ const corsHeaders = {
 
 Deno.serve(async (request) => {
   const origin = request.headers.get('origin');
-  const allowedOrigin = Deno.env.get('CHECKOUT_ORIGIN');
+  const configuredSiteUrl = Deno.env.get('CHECKOUT_SITE_URL');
+  let siteBaseUrl = '';
+  let allowedOrigin = 'null';
+  try {
+    const siteUrl = new URL(configuredSiteUrl || '');
+    if (siteUrl.protocol === 'https:') {
+      siteBaseUrl = siteUrl.toString().replace(/\/$/, '');
+      allowedOrigin = siteUrl.origin;
+    }
+  } catch { /* Leave checkout closed when the site URL is missing or invalid. */ }
   const headers = { ...corsHeaders, 'Access-Control-Allow-Origin': allowedOrigin || 'null' };
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405, headers });
-  if (!allowedOrigin || origin !== allowedOrigin) return Response.json({ error: 'Origin is not configured' }, { status: 403, headers });
+  if (!siteBaseUrl || origin !== allowedOrigin) return Response.json({ error: 'Origin is not configured' }, { status: 403, headers });
 
   const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
   const shippingRateId = Deno.env.get('STRIPE_SHIPPING_RATE_ID');
@@ -75,8 +84,8 @@ Deno.serve(async (request) => {
       line_items: lineItems,
       shipping_address_collection: { allowed_countries: ['JP'] },
       shipping_options: [{ shipping_rate: shippingRateId }],
-      success_url: `${allowedOrigin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${allowedOrigin}/?checkout=cancelled`,
+      success_url: `${siteBaseUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteBaseUrl}/?checkout=cancelled`,
       metadata: { items: JSON.stringify(metadataItems) },
       integration_identifier: `medium_large_${randomLetters}`
     });
