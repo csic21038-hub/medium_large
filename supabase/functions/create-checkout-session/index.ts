@@ -1,0 +1,88 @@
+import Stripe from 'npm:stripe@23.2.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
+
+const corsHeaders = {
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+
+Deno.serve(async (request) => {
+  const origin = request.headers.get('origin');
+  const allowedOrigin = Deno.env.get('CHECKOUT_ORIGIN');
+  const headers = { ...corsHeaders, 'Access-Control-Allow-Origin': allowedOrigin || 'null' };
+  if (request.method === 'OPTIONS') return new Response('ok', { headers });
+  if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405, headers });
+  if (!allowedOrigin || origin !== allowedOrigin) return Response.json({ error: 'Origin is not configured' }, { status: 403, headers });
+
+  const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+  const shippingRateId = Deno.env.get('STRIPE_SHIPPING_RATE_ID');
+  if (!stripeKey || !shippingRateId || Deno.env.get('CHECKOUT_ENABLED') !== 'true') {
+    return Response.json({ error: 'Checkout is not configured for live use.' }, { status: 503, headers });
+  }
+
+  const publishableKey = request.headers.get('apikey') || '';
+  const configuredKeys = Deno.env.get('SUPABASE_PUBLISHABLE_KEYS');
+  let allowedKeys: string[] = [];
+  try {
+    const parsed = configuredKeys ? JSON.parse(configuredKeys) : {};
+    allowedKeys = Object.values(parsed).filter((value): value is string => typeof value === 'string');
+  } catch { /* Keep an empty allowlist when platform configuration is malformed. */ }
+  const legacyAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!allowedKeys.includes(publishableKey) && publishableKey !== legacyAnonKey) {
+    return Response.json({ error: 'Invalid application key.' }, { status: 401, headers });
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  if (!supabaseUrl || !legacyAnonKey) return Response.json({ error: 'Catalog service is unavailable.' }, { status: 503, headers });
+  const supabase = createClient(supabaseUrl, legacyAnonKey, { auth: { persistSession: false } });
+  const stripe = new Stripe(stripeKey, { apiVersion: '2026-11-18.endive' as Stripe.LatestApiVersion });
+
+  try {
+    const body = await request.json();
+    const requested = Array.isArray(body.items) ? body.items : [];
+    if (requested.length < 1 || requested.length > 20) return Response.json({ error: 'Invalid cart.' }, { status: 400, headers });
+
+    const quantities = new Map<string, number>();
+    for (const item of requested) {
+      const id = typeof item?.id === 'string' ? item.id : '';
+      const quantity = Number(item?.quantity);
+      if (!id || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+        return Response.json({ error: 'Invalid cart item.' }, { status: 400, headers });
+      }
+      quantities.set(id, (quantities.get(id) || 0) + quantity);
+    }
+
+    const { data: products, error } = await supabase.from('store_products')
+      .select('id,title,price,size,material,status,is_published,checkout_enabled,shipping_mode')
+      .in('id', [...quantities.keys()]);
+    if (error || !products || products.length !== quantities.size) return Response.json({ error: 'A product is unavailable.' }, { status: 409, headers });
+    if (products.some((product) => !product.is_published || !product.checkout_enabled || product.status !== 'available' || product.shipping_mode !== 'flat_rate')) {
+      return Response.json({ error: 'A cart item requires a separate shipping quote.' }, { status: 409, headers });
+    }
+
+    const lineItems = products.map((product) => ({
+      quantity: quantities.get(product.id)!,
+      price_data: {
+        currency: 'jpy',
+        unit_amount: product.price,
+        product_data: { name: product.title, description: `${product.size} · ${product.material}` }
+      }
+    }));
+    const metadataItems = products.map((product) => ({ id: product.id, quantity: quantities.get(product.id), title: product.title, unit_amount: product.price }));
+    const randomLetters = Array.from({ length: 8 }, () => String.fromCharCode(97 + crypto.getRandomValues(new Uint8Array(1))[0] % 26)).join('');
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: lineItems,
+      shipping_address_collection: { allowed_countries: ['JP'] },
+      shipping_options: [{ shipping_rate: shippingRateId }],
+      success_url: `${allowedOrigin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${allowedOrigin}/?checkout=cancelled`,
+      metadata: { items: JSON.stringify(metadataItems) },
+      integration_identifier: `medium_large_${randomLetters}`
+    });
+    return Response.json({ url: session.url }, { headers });
+  } catch (error) {
+    console.error('Checkout session creation failed.', error instanceof Error ? error.message : 'unknown error');
+    return Response.json({ error: 'Unable to start checkout.' }, { status: 500, headers });
+  }
+});
