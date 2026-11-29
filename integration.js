@@ -129,7 +129,11 @@
       statusEl.textContent = 'メールアドレスと8文字以上のパスワードを入力してください。';
       return;
     }
-    const { error } = await supabase.auth.signUp({ email, password });
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+    });
     statusEl.textContent = error ? `登録できませんでした: ${error.message}` : '登録しました。メール確認が必要な場合は、確認後にログインしてください。権限付与までは編集できません。';
   });
 
