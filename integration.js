@@ -46,6 +46,10 @@
         keywords: Array.isArray(row.keywords) ? row.keywords.join(' ') : String(row.keywords || '')
       };
     });
+    state.cart = state.cart.map((item) => {
+      const product = PRODUCTS.find((candidate) => candidate.id === item.id);
+      return product ? { ...item, title: product.title, price: product.price, size: product.size, image: product.image } : item;
+    });
     renderGrid();
     renderCart();
   }
