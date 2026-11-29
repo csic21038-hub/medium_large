@@ -22,7 +22,7 @@ The checkout button stays disabled by default. The server-side functions are in 
 - `STRIPE_SECRET_KEY` — use a restricted key with only the Checkout Session permissions required by this function.
 - `STRIPE_SHIPPING_RATE_ID` — a shipping rate you configured for the small/medium pieces. The XL sculpture remains quote-only.
 - `STRIPE_WEBHOOK_SECRET` — the signing secret for the deployed `stripe-webhook` function.
-- `CHECKOUT_ORIGIN` — the exact HTTPS origin of the published storefront, without a trailing slash.
+- `CHECKOUT_SITE_URL` — the exact HTTPS page URL of the published storefront, without a trailing slash (for example, `https://csic21038-hub.github.io/medium_large`). The function checks its origin and uses its path for return URLs.
 - `CHECKOUT_ENABLED=true` — set only after checkout and webhook configuration are complete.
 
 The webhook endpoint after deployment is `https://nnqtlogxwdpncqrayjtm.supabase.co/functions/v1/stripe-webhook`. Register it in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `checkout.session.async_payment_failed`, then save the endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`.
