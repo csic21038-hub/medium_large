@@ -18,7 +18,13 @@
     home_announcement_1: 'MEDIUM LARGE — SCULPTURE & OBJECTS',
     home_announcement_2: '《ESQUE》 XL (1.8M) AVAILABLE',
     home_announcement_3: 'INQUIRIES: MEDIUM.LARGE0407@GMAIL.COM',
+    home_hero_image_url: '',
+    home_hero_alt: 'Medium large — Landscape',
     home_shop_heading: 'SHOP SCULPTURE',
+    shop_filter_all: 'ALL',
+    shop_filter_pla: 'PLA',
+    shop_filter_concrete: 'CONCRETE',
+    shop_empty_message: '該当する作品が見つかりませんでした。',
     about_heading: 'ABOUT MEDIUM LARGE',
     about_body: '建築・空間に留まらず、曖昧さや既存の価値観の揺らぎを求め、創作を続けている。',
     about_work_label: 'MAIN WORK',
@@ -26,21 +32,63 @@
     about_work_detail: '高さ 1.8m ・ ¥250,000',
     about_material_label: 'MATERIALS',
     about_material_title: 'PLAフィラメント',
-    about_material_detail: 'Materials: PLA filament'
+    about_material_detail: 'Materials: PLA filament',
+    contact_heading: 'GET IN TOUCH',
+    contact_intro: '作品のご購入、搬入・設置方法、展示のご相談は下記よりお気軽にお問い合わせください。',
+    contact_org_label: '団体名',
+    contact_org: 'Medium large',
+    contact_phone_label: 'TEL',
+    contact_phone: '080-4905-0604',
+    contact_email_label: 'MAIL',
+    contact_email: 'medium.large0407@gmail.com',
+    contact_instagram_label: 'Instagram',
+    contact_instagram: '@medium_large_',
+    contact_instagram_url: 'https://www.instagram.com/medium_large_?cnvx=amZ6MXI1cTJ5YTNo&utm_source=qr',
+    contact_newsletter_heading: 'RELEASE UPDATES',
+    contact_newsletter_body: '新作リリースや展示情報のお知らせを受け取る。',
+    contact_newsletter_button: 'SIGN UP'
   };
-  const pageContentFields = [
-    ['home_announcement_1', 'HOME：上部のお知らせ 1'],
-    ['home_announcement_2', 'HOME：上部のお知らせ 2'],
-    ['home_announcement_3', 'HOME：上部のお知らせ 3'],
-    ['home_shop_heading', 'HOME：作品一覧の見出し'],
-    ['about_heading', 'ABOUT：見出し'],
-    ['about_body', 'ABOUT：紹介文'],
-    ['about_work_label', 'ABOUT：作品カードの小見出し'],
-    ['about_work_title', 'ABOUT：作品名'],
-    ['about_work_detail', 'ABOUT：作品の説明'],
-    ['about_material_label', 'ABOUT：素材カードの小見出し'],
-    ['about_material_title', 'ABOUT：素材名'],
-    ['about_material_detail', 'ABOUT：素材の説明']
+  const pageContentGroups = [
+    {
+      page: 'home', title: 'HOME の編集', description: '上部のお知らせとメイン画像を変更できます。',
+      fields: [
+        ['home_announcement_1', '上部のお知らせ 1'],
+        ['home_announcement_2', '上部のお知らせ 2'],
+        ['home_announcement_3', '上部のお知らせ 3'],
+        ['home_hero_alt', 'メイン画像の説明（読み上げ用）']
+      ]
+    },
+    {
+      page: 'shop', title: 'SHOP SCULPTURE の編集', description: '見出しと絞り込みボタンを変更できます。作品名・価格・説明・画像は「登録済みの作品」で編集します。',
+      fields: [
+        ['home_shop_heading', 'ページの見出し'], ['shop_filter_all', 'すべて表示ボタン'],
+        ['shop_filter_pla', 'PLA ボタン'], ['shop_filter_concrete', 'コンクリートボタン'],
+        ['shop_empty_message', '該当作品がないときの文章', 'textarea']
+      ]
+    },
+    {
+      page: 'about', title: 'ABOUT の編集', description: '紹介文、作品情報、素材情報を変更できます。',
+      fields: [
+        ['about_heading', '見出し'], ['about_body', '紹介文', 'textarea'],
+        ['about_work_label', '作品カードの小見出し'], ['about_work_title', '作品名'],
+        ['about_work_detail', '作品の説明'], ['about_material_label', '素材カードの小見出し'],
+        ['about_material_title', '素材名'], ['about_material_detail', '素材の説明']
+      ]
+    },
+    {
+      page: 'contact', title: 'GET IN TOUCH の編集', description: 'お問い合わせ案内、電話番号、メール、Instagram、ニュース登録欄を変更できます。',
+      fields: [
+        ['contact_heading', 'ページの見出し'], ['contact_intro', 'お問い合わせ案内', 'textarea'],
+        ['contact_org_label', '団体名のラベル'], ['contact_org', '団体名'],
+        ['contact_phone_label', '電話番号のラベル'], ['contact_phone', '電話番号'],
+        ['contact_email_label', 'メールのラベル'], ['contact_email', 'メールアドレス'],
+        ['contact_instagram_label', 'Instagram のラベル'], ['contact_instagram', 'Instagram 表示名'],
+        ['contact_instagram_url', 'Instagram のリンク先'],
+        ['contact_newsletter_heading', 'ニュース登録の見出し'],
+        ['contact_newsletter_body', 'ニュース登録の案内', 'textarea'],
+        ['contact_newsletter_button', '登録ボタンの文字']
+      ]
+    }
   ];
 
   if (!config || !window.supabase?.createClient) {
@@ -50,8 +98,12 @@
 
   const supabase = window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey);
   const editorOpen = document.getElementById('editor-open');
-  const editorParam = new URLSearchParams(window.location.search).get('editor') === '1';
+  const urlParams = new URLSearchParams(window.location.search);
+  const editorParam = urlParams.get('editor') === '1';
+  const activePage = ['home', 'shop', 'about', 'contact'].includes(urlParams.get('page')) ? urlParams.get('page') : 'home';
   if (editorParam) editorOpen.classList.remove('hidden');
+  const brandLink = document.querySelector('header a[href="?page=home"]');
+  if (brandLink && editorParam) brandLink.href = '?page=home&editor=1';
 
   function priceLabel(price) {
     return `¥${Number(price).toLocaleString('ja-JP')}`;
@@ -121,9 +173,10 @@
     const nav = document.getElementById('menu-navigation');
     if (!nav) return;
     const menu = cleanMenuItems(items);
-    nav.innerHTML = menu.map((item) =>
-      `<a href="${escapeHtml(item.href)}" class="menu-drawer-link py-1.5 hover:opacity-60 transition-opacity">${escapeHtml(item.label)}</a>`
-    ).join('');
+    nav.innerHTML = menu.map((item) => {
+      const href = editorParam && /^\?page=/.test(item.href) ? `${item.href}&editor=1` : item.href;
+      return `<a href="${escapeHtml(href)}" class="menu-drawer-link py-1.5 hover:opacity-60 transition-opacity">${escapeHtml(item.label)}</a>`;
+    }).join('');
   }
 
   async function loadMenuItems() {
@@ -146,23 +199,59 @@
   function applyPageContent(content) {
     const values = cleanPageContent(content);
     Object.entries(values).forEach(([key, value]) => {
+      if (['home_hero_image_url', 'contact_instagram_url'].includes(key)) return;
       const element = document.getElementById(`content-${key}`);
       if (element) element.textContent = value;
     });
+    const heroImage = document.getElementById('content-home_hero_image');
+    if (heroImage) {
+      if (!heroImage.dataset.defaultSrc) heroImage.dataset.defaultSrc = heroImage.getAttribute('src') || '';
+      const savedImage = values.home_hero_image_url;
+      heroImage.src = savedImage.startsWith(`${config.supabaseUrl}/storage/v1/object/public/product-images/`)
+        ? savedImage
+        : heroImage.dataset.defaultSrc;
+      heroImage.alt = values.home_hero_alt;
+    }
+    const instagram = document.getElementById('content-contact_instagram');
+    if (instagram) {
+      const url = values.contact_instagram_url;
+      try {
+        const parsed = new URL(url);
+        instagram.href = parsed.protocol === 'https:' ? url : defaultPageContent.contact_instagram_url;
+      } catch {
+        instagram.href = defaultPageContent.contact_instagram_url;
+      }
+    }
+    const phone = document.getElementById('content-contact_phone');
+    if (phone) phone.href = `tel:${values.contact_phone.replace(/[^0-9+]/g, '')}`;
+    const email = document.getElementById('content-contact_email');
+    if (email) email.href = `mailto:${values.contact_email}`;
   }
 
-  function pageContentEditor(content = defaultPageContent) {
+  function pageContentEditor(content = defaultPageContent, page = 'home') {
     const values = cleanPageContent(content);
-    return `<section class="mb-8 border border-neutral-200 p-4" aria-label="HOMEとABOUTの内容編集">
-      <h3 class="text-xs uppercase tracking-editorial font-medium">HOME / ABOUT の内容を編集</h3>
-      <p class="my-2 text-xs text-neutral-500">ホーム画面上部のお知らせとABOUTの紹介文・作品情報を変更できます。説明文は各ページにそのまま表示されます。</p>
-      <form data-page-content class="grid sm:grid-cols-2 gap-2">
-        ${pageContentFields.map(([key, label]) => `<label class="text-xs text-neutral-500 ${key === 'about_body' ? 'sm:col-span-2' : ''}">${label}${key === 'about_body'
+    return pageContentGroups.filter((group) => group.page === page).map((group) => `<section class="mb-6 border border-neutral-200 p-4" aria-label="${escapeHtml(group.title)}">
+      <h3 class="text-xs uppercase tracking-editorial font-medium">${escapeHtml(group.title)}</h3>
+      <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
+      <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
+        ${group.page === 'home' ? `<input type="hidden" name="home_hero_image_url" value="${escapeHtml(values.home_hero_image_url)}" />
+          <div class="sm:col-span-2">
+            <p class="text-xs text-neutral-500 mb-1">HOME のメイン画像</p>
+            <label data-page-image-drop class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-neutral-300 bg-neutral-50 p-3 text-center text-xs text-neutral-500 hover:border-neutral-500">
+              <img data-page-image-preview src="${escapeHtml(values.home_hero_image_url)}" alt="HOME画像プレビュー" class="${values.home_hero_image_url ? '' : 'hidden'} max-h-36 max-w-full object-contain" />
+              <span data-page-image-prompt>${values.home_hero_image_url ? '画像をドロップ、またはクリックして変更' : 'ここに画像をドラッグ＆ドロップ、またはクリックして選択'}</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-page-image-file class="sr-only" />
+            </label>
+            <div class="mt-1 flex items-center gap-3"><p data-page-image-status class="text-[11px] text-neutral-400">JPEG / PNG / WebP / AVIF・5MBまで</p>
+              <button type="button" data-reset-home-image class="text-[11px] underline">元の画像に戻す</button>
+            </div>
+          </div>` : ''}
+        ${group.fields.map(([key, label, type = 'text']) => `<label class="text-xs text-neutral-500 ${type === 'textarea' ? 'sm:col-span-2' : ''}">${escapeHtml(label)}${type === 'textarea'
           ? `<textarea name="${key}" maxlength="1500" rows="4" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900">${escapeHtml(values[key])}</textarea>`
           : `<input name="${key}" maxlength="1500" value="${escapeHtml(values[key])}" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" />`}</label>`).join('')}
-        <button class="sm:col-span-2 bg-black px-4 py-2 text-xs text-white">HOME / ABOUT を保存</button>
+        <button class="sm:col-span-2 bg-black px-4 py-2 text-xs text-white">${escapeHtml(group.title)}を保存</button>
       </form>
-    </section>`;
+    </section>`).join('');
   }
 
   function menuEditorRow(item = { label: '', href: '' }) {
@@ -248,7 +337,7 @@
       return;
     }
     const menuItems = cleanMenuItems(settings?.menu_items || defaultMenuItems);
-    editorProducts.innerHTML = `${pageContentEditor(settings?.page_content || {})}
+    editorProducts.innerHTML = `${pageContentEditor(settings?.page_content || {}, activePage)}
       <section class="mb-8 border border-neutral-200 p-4" aria-label="サイトメニューの編集">
         <h3 class="text-xs uppercase tracking-editorial font-medium">三本線メニューを編集</h3>
         <p class="my-2 text-xs text-neutral-500">表示名とリンク先を変更できます。ページへのリンクは ?page=home / shop / about / contact の形式で入力してください。</p>
@@ -288,6 +377,9 @@
   editorProducts.addEventListener('change', (event) => {
     if (event.target.matches('[data-image-file]') && event.target.files?.[0]) {
       void uploadProductImage(event.target.closest('.editor-product'), event.target.files[0]);
+    }
+    if (event.target.matches('[data-page-image-file]') && event.target.files?.[0]) {
+      void uploadHomeImage(event.target.closest('[data-page-content]'), event.target.files[0]);
     }
     if (event.target.matches('[data-select-all-products]')) {
       editorProducts.querySelectorAll('[data-select-product]').forEach((checkbox) => {
@@ -330,17 +422,55 @@
     imageStatus.textContent = 'アップロードしました。作品を保存するとサイトに反映されます。';
   }
 
+  async function uploadHomeImage(form, file) {
+    if (!form) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+    const imageStatus = form.querySelector('[data-page-image-status]');
+    if (!allowedTypes.includes(file.type)) {
+      imageStatus.textContent = 'JPEG、PNG、WebP、AVIF形式の画像を選んでください。';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      imageStatus.textContent = '画像は5MB以下にしてください。';
+      return;
+    }
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' })[file.type];
+    imageStatus.textContent = '画像をアップロードしています…';
+    const { data, error } = await supabase.storage.from('product-images').upload(`home/${crypto.randomUUID()}.${extension}`, file, {
+      contentType: file.type, cacheControl: '3600', upsert: false
+    });
+    if (error) {
+      imageStatus.textContent = `アップロードできませんでした: ${error.message}`;
+      return;
+    }
+    const { data: publicFile } = supabase.storage.from('product-images').getPublicUrl(data.path);
+    form.elements.home_hero_image_url.value = publicFile.publicUrl;
+    const preview = form.querySelector('[data-page-image-preview]');
+    preview.src = publicFile.publicUrl;
+    preview.classList.remove('hidden');
+    form.querySelector('[data-page-image-prompt]').textContent = '画像をドロップ、またはクリックして変更';
+    imageStatus.textContent = 'アップロードしました。HOME の内容を保存すると反映されます。';
+  }
+
   editorProducts.addEventListener('dragover', (event) => {
-    const drop = event.target.closest('[data-image-drop]');
+    const drop = event.target.closest('[data-image-drop], [data-page-image-drop]');
     if (!drop) return;
     event.preventDefault();
     drop.classList.add('border-black', 'bg-neutral-100');
   });
   editorProducts.addEventListener('dragleave', (event) => {
-    const drop = event.target.closest('[data-image-drop]');
+    const drop = event.target.closest('[data-image-drop], [data-page-image-drop]');
     if (drop && !drop.contains(event.relatedTarget)) drop.classList.remove('border-black', 'bg-neutral-100');
   });
   editorProducts.addEventListener('drop', (event) => {
+    const pageDrop = event.target.closest('[data-page-image-drop]');
+    if (pageDrop) {
+      event.preventDefault();
+      pageDrop.classList.remove('border-black', 'bg-neutral-100');
+      const pageFile = event.dataTransfer?.files?.[0];
+      if (pageFile) void uploadHomeImage(pageDrop.closest('[data-page-content]'), pageFile);
+      return;
+    }
     const drop = event.target.closest('[data-image-drop]');
     if (!drop) return;
     event.preventDefault();
@@ -446,7 +576,26 @@
     const contentForm = event.target.closest('[data-page-content]');
     if (contentForm) {
       event.preventDefault();
-      const content = Object.fromEntries(new FormData(contentForm).entries());
+      const changes = Object.fromEntries(new FormData(contentForm).entries());
+      if (changes.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changes.contact_email)) {
+        statusEl.textContent = 'メールアドレスの形式を確認してください。';
+        return;
+      }
+      if (changes.contact_instagram_url) {
+        try {
+          if (new URL(changes.contact_instagram_url).protocol !== 'https:') throw new Error('invalid URL');
+        } catch {
+          statusEl.textContent = 'Instagram のリンク先には https:// から始まるURLを入力してください。';
+          return;
+        }
+      }
+      const { data: savedSettings, error: readError } = await supabase.from('storefront_settings')
+        .select('page_content').eq('id', 'main').maybeSingle();
+      if (readError) {
+        statusEl.textContent = `ページ内容を読み込めませんでした: ${readError.message}`;
+        return;
+      }
+      const content = { ...(savedSettings?.page_content || {}), ...changes };
       const { error } = await supabase.from('storefront_settings')
         .update({ page_content: content, updated_at: new Date().toISOString() }).eq('id', 'main');
       if (error) {
@@ -454,7 +603,7 @@
         return;
       }
       applyPageContent(content);
-      statusEl.textContent = 'HOME / ABOUT の内容を保存しました。';
+      statusEl.textContent = `${pageContentGroups.find((group) => group.page === contentForm.dataset.pageKey)?.title || 'ページ'}を保存しました。`;
       return;
     }
     const form = event.target.closest('[data-menu-settings]');
@@ -479,6 +628,15 @@
   });
 
   editorProducts.addEventListener('click', async (event) => {
+    const resetHomeImageButton = event.target.closest('[data-reset-home-image]');
+    if (resetHomeImageButton) {
+      const form = resetHomeImageButton.closest('[data-page-content]');
+      form.elements.home_hero_image_url.value = '';
+      form.querySelector('[data-page-image-preview]').classList.add('hidden');
+      form.querySelector('[data-page-image-prompt]').textContent = '元の画像に戻します。HOME の内容を保存してください。';
+      form.querySelector('[data-page-image-status]').textContent = 'HOME の内容を保存すると元の画像に戻ります。';
+      return;
+    }
     const addMenuItemButton = event.target.closest('[data-add-menu-item]');
     if (addMenuItemButton) {
       const rows = editorProducts.querySelectorAll('[data-menu-row]');
