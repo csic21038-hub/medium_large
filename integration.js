@@ -19,6 +19,7 @@
     home_announcement_2: '《ESQUE》 XL (1.8M) AVAILABLE',
     home_announcement_3: 'INQUIRIES: MEDIUM.LARGE0407@GMAIL.COM',
     home_hero_image_url: '',
+    home_hero_image_urls: '[]',
     home_hero_alt: 'Medium large — Landscape',
     home_shop_heading: 'SHOP SCULPTURE',
     shop_filter_all: 'ALL',
@@ -192,25 +193,61 @@
   function cleanPageContent(content) {
     return Object.fromEntries(Object.entries(defaultPageContent).map(([key, fallback]) => {
       const value = typeof content?.[key] === 'string' ? content[key] : fallback;
-      return [key, value.slice(0, 1500)];
+      return [key, value.slice(0, key === 'home_hero_image_urls' ? 5000 : 1500)];
     }));
   }
+
+  function homeImageUrls(content) {
+    let urls = [];
+    try {
+      const parsed = JSON.parse(content.home_hero_image_urls || '[]');
+      if (Array.isArray(parsed)) urls = parsed;
+    } catch { /* Older settings may not have the image list yet. */ }
+    const allowedPrefix = `${config.supabaseUrl}/storage/v1/object/public/product-images/`;
+    urls = urls.filter((url) => typeof url === 'string' && url.startsWith(allowedPrefix));
+    if (!urls.length && typeof content.home_hero_image_url === 'string' && content.home_hero_image_url.startsWith(allowedPrefix)) {
+      urls = [content.home_hero_image_url];
+    }
+    return urls.slice(0, 10);
+  }
+
+  let homeHeroIndex = 0;
+  let homeHeroTimer;
+  function showHomeHeroImage(index) {
+    const image = document.getElementById('content-home_hero_image');
+    const controls = document.getElementById('home-hero-controls');
+    const count = document.getElementById('home-hero-count');
+    if (!image || !controls || !count || !image.dataset.carouselUrls) return;
+    const urls = JSON.parse(image.dataset.carouselUrls);
+    if (!urls.length) return;
+    homeHeroIndex = (index + urls.length) % urls.length;
+    image.src = urls[homeHeroIndex];
+    count.textContent = `${homeHeroIndex + 1} / ${urls.length}`;
+    controls.classList.toggle('hidden', urls.length < 2);
+    controls.classList.toggle('flex', urls.length > 1);
+  }
+  document.getElementById('home-hero-controls')?.addEventListener('click', (event) => {
+    const stepButton = event.target.closest('[data-hero-step]');
+    if (stepButton) showHomeHeroImage(homeHeroIndex + Number(stepButton.dataset.heroStep));
+  });
 
   function applyPageContent(content) {
     const values = cleanPageContent(content);
     Object.entries(values).forEach(([key, value]) => {
-      if (['home_hero_image_url', 'contact_instagram_url'].includes(key)) return;
+      if (['home_hero_image_url', 'home_hero_image_urls', 'contact_instagram_url'].includes(key)) return;
       const element = document.getElementById(`content-${key}`);
       if (element) element.textContent = value;
     });
     const heroImage = document.getElementById('content-home_hero_image');
     if (heroImage) {
       if (!heroImage.dataset.defaultSrc) heroImage.dataset.defaultSrc = heroImage.getAttribute('src') || '';
-      const savedImage = values.home_hero_image_url;
-      heroImage.src = savedImage.startsWith(`${config.supabaseUrl}/storage/v1/object/public/product-images/`)
-        ? savedImage
-        : heroImage.dataset.defaultSrc;
+      const savedImages = homeImageUrls(values);
+      const imageList = savedImages.length ? savedImages : [heroImage.dataset.defaultSrc];
+      heroImage.dataset.carouselUrls = JSON.stringify(imageList);
       heroImage.alt = values.home_hero_alt;
+      showHomeHeroImage(0);
+      clearInterval(homeHeroTimer);
+      if (imageList.length > 1) homeHeroTimer = setInterval(() => showHomeHeroImage(homeHeroIndex + 1), 5000);
     }
     const instagram = document.getElementById('content-contact_instagram');
     if (instagram) {
@@ -234,15 +271,16 @@
       <h3 class="text-xs uppercase tracking-editorial font-medium">${escapeHtml(group.title)}</h3>
       <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
       <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
-        ${group.page === 'home' ? `<input type="hidden" name="home_hero_image_url" value="${escapeHtml(values.home_hero_image_url)}" />
+        ${group.page === 'home' ? `<input type="hidden" name="home_hero_image_url" value="" />
+          <input type="hidden" name="home_hero_image_urls" value="${escapeHtml(JSON.stringify(homeImageUrls(values)))}" />
           <div class="sm:col-span-2">
-            <p class="text-xs text-neutral-500 mb-1">HOME のメイン画像</p>
+            <p class="text-xs text-neutral-500 mb-1">HOME の画像（最大10枚・5秒ごとに切り替わります）</p>
             <label data-page-image-drop class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-neutral-300 bg-neutral-50 p-3 text-center text-xs text-neutral-500 hover:border-neutral-500">
-              <img data-page-image-preview src="${escapeHtml(values.home_hero_image_url)}" alt="HOME画像プレビュー" class="${values.home_hero_image_url ? '' : 'hidden'} max-h-36 max-w-full object-contain" />
-              <span data-page-image-prompt>${values.home_hero_image_url ? '画像をドロップ、またはクリックして変更' : 'ここに画像をドラッグ＆ドロップ、またはクリックして選択'}</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-page-image-file class="sr-only" />
+              <span data-page-image-prompt>画像を複数選択、またはここにまとめてドラッグ＆ドロップ</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-page-image-file multiple class="sr-only" />
             </label>
-            <div class="mt-1 flex items-center gap-3"><p data-page-image-status class="text-[11px] text-neutral-400">JPEG / PNG / WebP / AVIF・5MBまで</p>
+            <div data-page-image-list class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            <div class="mt-1 flex items-center gap-3"><p data-page-image-status class="text-[11px] text-neutral-400">JPEG / PNG / WebP / AVIF・1枚5MBまで</p>
               <button type="button" data-reset-home-image class="text-[11px] underline">元の画像に戻す</button>
             </div>
           </div>` : ''}
@@ -359,6 +397,8 @@
       </div>
       <p class="pb-2 text-xs text-neutral-500">「上へ」「下へ」で公開サイトの表示順を変更できます。</p>
       ${(data || []).map((product, index, products) => editorRow(product, false, index, products.length)).join('')}`;
+    const homeContentForm = editorProducts.querySelector('[data-page-content][data-page-key="home"]');
+    if (homeContentForm) renderHomeImageList(homeContentForm);
     updateBulkDeleteControls();
   }
 
@@ -378,8 +418,9 @@
     if (event.target.matches('[data-image-file]') && event.target.files?.[0]) {
       void uploadProductImage(event.target.closest('.editor-product'), event.target.files[0]);
     }
-    if (event.target.matches('[data-page-image-file]') && event.target.files?.[0]) {
-      void uploadHomeImage(event.target.closest('[data-page-content]'), event.target.files[0]);
+    if (event.target.matches('[data-page-image-file]') && event.target.files?.length) {
+      void uploadHomeImages(event.target.closest('[data-page-content]'), [...event.target.files]);
+      event.target.value = '';
     }
     if (event.target.matches('[data-select-all-products]')) {
       editorProducts.querySelectorAll('[data-select-product]').forEach((checkbox) => {
@@ -422,34 +463,50 @@
     imageStatus.textContent = 'アップロードしました。作品を保存するとサイトに反映されます。';
   }
 
-  async function uploadHomeImage(form, file) {
-    if (!form) return;
+  function renderHomeImageList(form) {
+    const list = form.querySelector('[data-page-image-list]');
+    if (!list) return;
+    const urls = homeImageUrls({ home_hero_image_urls: form.elements.home_hero_image_urls.value });
+    list.innerHTML = urls.map((url, index) => `<div class="relative border border-neutral-200 p-1">
+      <img src="${escapeHtml(url)}" alt="HOME画像 ${index + 1}" class="h-24 w-full object-cover" />
+      <span class="block truncate py-1 text-[10px] text-neutral-500">画像 ${index + 1}</span>
+      <button type="button" data-remove-home-image="${index}" aria-label="画像 ${index + 1}を削除" class="absolute right-1 top-1 bg-white/90 px-2 py-1 text-xs">削除</button>
+    </div>`).join('');
+  }
+
+  async function uploadHomeImages(form, files) {
+    if (!form || !files.length) return;
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
     const imageStatus = form.querySelector('[data-page-image-status]');
-    if (!allowedTypes.includes(file.type)) {
-      imageStatus.textContent = 'JPEG、PNG、WebP、AVIF形式の画像を選んでください。';
-      return;
+    const urls = homeImageUrls({ home_hero_image_urls: form.elements.home_hero_image_urls.value });
+    for (const file of files) {
+      if (urls.length >= 10) {
+        imageStatus.textContent = 'HOMEの画像は10枚までです。';
+        break;
+      }
+      if (!allowedTypes.includes(file.type)) {
+        imageStatus.textContent = 'JPEG、PNG、WebP、AVIF形式以外の画像は追加できませんでした。';
+        continue;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        imageStatus.textContent = '5MBを超える画像は追加できませんでした。';
+        continue;
+      }
+      const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' })[file.type];
+      imageStatus.textContent = `${urls.length + 1}枚目をアップロードしています…`;
+      const { data, error } = await supabase.storage.from('product-images').upload(`home/${crypto.randomUUID()}.${extension}`, file, {
+        contentType: file.type, cacheControl: '3600', upsert: false
+      });
+      if (error) {
+        imageStatus.textContent = `アップロードできませんでした: ${error.message}`;
+        continue;
+      }
+      const { data: publicFile } = supabase.storage.from('product-images').getPublicUrl(data.path);
+      urls.push(publicFile.publicUrl);
+      form.elements.home_hero_image_urls.value = JSON.stringify(urls);
+      renderHomeImageList(form);
+      imageStatus.textContent = '画像を追加しました。HOME の内容を保存すると公開されます。';
     }
-    if (file.size > 5 * 1024 * 1024) {
-      imageStatus.textContent = '画像は5MB以下にしてください。';
-      return;
-    }
-    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' })[file.type];
-    imageStatus.textContent = '画像をアップロードしています…';
-    const { data, error } = await supabase.storage.from('product-images').upload(`home/${crypto.randomUUID()}.${extension}`, file, {
-      contentType: file.type, cacheControl: '3600', upsert: false
-    });
-    if (error) {
-      imageStatus.textContent = `アップロードできませんでした: ${error.message}`;
-      return;
-    }
-    const { data: publicFile } = supabase.storage.from('product-images').getPublicUrl(data.path);
-    form.elements.home_hero_image_url.value = publicFile.publicUrl;
-    const preview = form.querySelector('[data-page-image-preview]');
-    preview.src = publicFile.publicUrl;
-    preview.classList.remove('hidden');
-    form.querySelector('[data-page-image-prompt]').textContent = '画像をドロップ、またはクリックして変更';
-    imageStatus.textContent = 'アップロードしました。HOME の内容を保存すると反映されます。';
   }
 
   editorProducts.addEventListener('dragover', (event) => {
@@ -467,8 +524,8 @@
     if (pageDrop) {
       event.preventDefault();
       pageDrop.classList.remove('border-black', 'bg-neutral-100');
-      const pageFile = event.dataTransfer?.files?.[0];
-      if (pageFile) void uploadHomeImage(pageDrop.closest('[data-page-content]'), pageFile);
+      const pageFiles = [...(event.dataTransfer?.files || [])];
+      if (pageFiles.length) void uploadHomeImages(pageDrop.closest('[data-page-content]'), pageFiles);
       return;
     }
     const drop = event.target.closest('[data-image-drop]');
@@ -628,11 +685,22 @@
   });
 
   editorProducts.addEventListener('click', async (event) => {
+    const removeHomeImageButton = event.target.closest('[data-remove-home-image]');
+    if (removeHomeImageButton) {
+      const form = removeHomeImageButton.closest('[data-page-content]');
+      const urls = homeImageUrls({ home_hero_image_urls: form.elements.home_hero_image_urls.value });
+      urls.splice(Number(removeHomeImageButton.dataset.removeHomeImage), 1);
+      form.elements.home_hero_image_urls.value = JSON.stringify(urls);
+      renderHomeImageList(form);
+      form.querySelector('[data-page-image-status]').textContent = '画像を一覧から外しました。HOME の内容を保存すると反映されます。';
+      return;
+    }
     const resetHomeImageButton = event.target.closest('[data-reset-home-image]');
     if (resetHomeImageButton) {
       const form = resetHomeImageButton.closest('[data-page-content]');
       form.elements.home_hero_image_url.value = '';
-      form.querySelector('[data-page-image-preview]').classList.add('hidden');
+      form.elements.home_hero_image_urls.value = '[]';
+      renderHomeImageList(form);
       form.querySelector('[data-page-image-prompt]').textContent = '元の画像に戻します。HOME の内容を保存してください。';
       form.querySelector('[data-page-image-status]').textContent = 'HOME の内容を保存すると元の画像に戻ります。';
       return;
