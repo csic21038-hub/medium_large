@@ -227,8 +227,6 @@
     controls.classList.toggle('flex', urls.length > 1);
   }
   document.getElementById('home-hero-controls')?.addEventListener('click', (event) => {
-    const stepButton = event.target.closest('[data-hero-step]');
-    if (stepButton) showHomeHeroImage(homeHeroIndex + Number(stepButton.dataset.heroStep));
     const indicator = event.target.closest('[data-hero-index]');
     if (indicator) showHomeHeroImage(Number(indicator.dataset.heroIndex));
   });
