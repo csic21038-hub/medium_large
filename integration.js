@@ -216,19 +216,21 @@
   function showHomeHeroImage(index) {
     const image = document.getElementById('content-home_hero_image');
     const controls = document.getElementById('home-hero-controls');
-    const count = document.getElementById('home-hero-count');
-    if (!image || !controls || !count || !image.dataset.carouselUrls) return;
+    const indicators = document.getElementById('home-hero-indicators');
+    if (!image || !controls || !indicators || !image.dataset.carouselUrls) return;
     const urls = JSON.parse(image.dataset.carouselUrls);
     if (!urls.length) return;
     homeHeroIndex = (index + urls.length) % urls.length;
     image.src = urls[homeHeroIndex];
-    count.textContent = `${homeHeroIndex + 1} / ${urls.length}`;
+    indicators.innerHTML = urls.map((_, dotIndex) => `<button type="button" data-hero-index="${dotIndex}" aria-label="${dotIndex + 1}枚目の画像を表示" aria-current="${dotIndex === homeHeroIndex ? 'true' : 'false'}" class="h-2 w-2 rounded-full border border-white ${dotIndex === homeHeroIndex ? 'bg-white' : 'bg-transparent'}"></button>`).join('');
     controls.classList.toggle('hidden', urls.length < 2);
     controls.classList.toggle('flex', urls.length > 1);
   }
   document.getElementById('home-hero-controls')?.addEventListener('click', (event) => {
     const stepButton = event.target.closest('[data-hero-step]');
     if (stepButton) showHomeHeroImage(homeHeroIndex + Number(stepButton.dataset.heroStep));
+    const indicator = event.target.closest('[data-hero-index]');
+    if (indicator) showHomeHeroImage(Number(indicator.dataset.heroIndex));
   });
 
   function applyPageContent(content) {
