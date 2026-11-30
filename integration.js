@@ -470,6 +470,10 @@
     list.innerHTML = urls.map((url, index) => `<div class="relative border border-neutral-200 p-1">
       <img src="${escapeHtml(url)}" alt="HOME画像 ${index + 1}" class="h-24 w-full object-cover" />
       <span class="block truncate py-1 text-[10px] text-neutral-500">画像 ${index + 1}</span>
+      <div class="flex items-center gap-1">
+        <button type="button" data-move-home-image="${index}" data-direction="-1" ${index === 0 ? 'disabled' : ''} class="border border-neutral-300 px-2 py-1 text-[10px] disabled:opacity-30">↑ 前へ</button>
+        <button type="button" data-move-home-image="${index}" data-direction="1" ${index === urls.length - 1 ? 'disabled' : ''} class="border border-neutral-300 px-2 py-1 text-[10px] disabled:opacity-30">↓ 後へ</button>
+      </div>
       <button type="button" data-remove-home-image="${index}" aria-label="画像 ${index + 1}を削除" class="absolute right-1 top-1 bg-white/90 px-2 py-1 text-xs">削除</button>
     </div>`).join('');
   }
@@ -685,6 +689,19 @@
   });
 
   editorProducts.addEventListener('click', async (event) => {
+    const moveHomeImageButton = event.target.closest('[data-move-home-image]');
+    if (moveHomeImageButton) {
+      const form = moveHomeImageButton.closest('[data-page-content]');
+      const urls = homeImageUrls({ home_hero_image_urls: form.elements.home_hero_image_urls.value });
+      const index = Number(moveHomeImageButton.dataset.moveHomeImage);
+      const destination = index + Number(moveHomeImageButton.dataset.direction);
+      if (destination < 0 || destination >= urls.length) return;
+      [urls[index], urls[destination]] = [urls[destination], urls[index]];
+      form.elements.home_hero_image_urls.value = JSON.stringify(urls);
+      renderHomeImageList(form);
+      form.querySelector('[data-page-image-status]').textContent = '画像の順番を変更しました。HOME の内容を保存すると反映されます。';
+      return;
+    }
     const removeHomeImageButton = event.target.closest('[data-remove-home-image]');
     if (removeHomeImageButton) {
       const form = removeHomeImageButton.closest('[data-page-content]');
