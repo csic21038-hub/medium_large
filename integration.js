@@ -97,6 +97,9 @@
 
   function safeMenuHref(value) {
     const href = String(value || '').trim();
+    const oldAnchorPages = { '#top': 'home', '#sculpture': 'shop', '#about': 'about', '#contact': 'contact' };
+    if (oldAnchorPages[href]) return `?page=${oldAnchorPages[href]}`;
+    if (/^\?page=(home|shop|about|contact)$/.test(href)) return href;
     if (/^#[A-Za-z][\w:-]*$/.test(href)) return href;
     try {
       const url = new URL(href);
@@ -165,7 +168,7 @@
   function menuEditorRow(item = { label: '', href: '' }) {
     return `<div data-menu-row class="grid sm:grid-cols-[1fr_1fr_auto] gap-2 border border-neutral-200 p-3">
       <label class="text-xs text-neutral-500">表示する名前<input name="menu_label" maxlength="60" value="${escapeHtml(item.label)}" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
-      <label class="text-xs text-neutral-500">リンク先（例: #about）<input name="menu_href" value="${escapeHtml(item.href)}" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+      <label class="text-xs text-neutral-500">リンク先（例: ?page=about）<input name="menu_href" value="${escapeHtml(item.href)}" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
       <button type="button" data-remove-menu-item class="self-end border border-neutral-300 px-3 py-2 text-xs hover:bg-neutral-50">項目を削除</button>
     </div>`;
   }
@@ -248,7 +251,7 @@
     editorProducts.innerHTML = `${pageContentEditor(settings?.page_content || {})}
       <section class="mb-8 border border-neutral-200 p-4" aria-label="サイトメニューの編集">
         <h3 class="text-xs uppercase tracking-editorial font-medium">三本線メニューを編集</h3>
-        <p class="my-2 text-xs text-neutral-500">表示名とリンク先を変更できます。リンク先には #about のようなページ内リンク、または https:// や mailto: のURLを入力してください。</p>
+        <p class="my-2 text-xs text-neutral-500">表示名とリンク先を変更できます。ページへのリンクは ?page=home / shop / about / contact の形式で入力してください。</p>
         <form data-menu-settings class="space-y-2">${menuItems.map((item) => menuEditorRow(item)).join('')}
           <div class="flex flex-wrap gap-2 pt-2">
             <button type="button" data-add-menu-item class="border border-neutral-300 px-3 py-2 text-xs">項目を追加</button>
