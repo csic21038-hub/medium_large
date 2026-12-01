@@ -10,6 +10,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./site-config.js"></script>
+  <script>
+    window.MEDIUM_LARGE_SHOW_HOME_INTRO = false;
+    try {
+      const requestedPage = new URLSearchParams(window.location.search).get('page');
+      const isHome = !requestedPage || requestedPage === 'home';
+      if (isHome && !sessionStorage.getItem('medium-large-home-intro-seen')) {
+        sessionStorage.setItem('medium-large-home-intro-seen', '1');
+        window.MEDIUM_LARGE_SHOW_HOME_INTRO = true;
+      }
+    } catch { /* Keep the page usable when browser storage is unavailable. */ }
+  </script>
   <style>
     body {
       font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -29,6 +40,29 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-white text-[#111111] selection:bg-black selection:text-white">
+  <div id="home-intro" class="fixed inset-0 z-[100] items-center justify-center bg-white" style="display:none; opacity:1; transition:opacity 1.2s ease" aria-hidden="true">
+    <img src="./assets/home-intro.png" alt="Medium large opening image" class="h-full w-full object-contain" />
+  </div>
+  <script>
+    if (window.MEDIUM_LARGE_SHOW_HOME_INTRO) {
+      const intro = document.getElementById('home-intro');
+      const image = intro.querySelector('img');
+      document.body.style.overflow = 'hidden';
+      intro.style.display = 'flex';
+      const beginFade = () => {
+        window.setTimeout(() => { intro.style.opacity = '0'; }, 1800);
+        window.setTimeout(() => {
+          intro.remove();
+          document.body.style.overflow = '';
+        }, 3000);
+      };
+      if (image.complete) beginFade();
+      else {
+        image.addEventListener('load', beginFade, { once: true });
+        image.addEventListener('error', beginFade, { once: true });
+      }
+    }
+  </script>
 
   <!-- Top Announcement Bar -->
   <div class="bg-[#111111] text-white text-[10px] sm:text-[11px] tracking-editorial uppercase py-2 px-4 text-center">
@@ -671,6 +705,6 @@
       <button id="editor-logout" type="button" class="hidden border border-neutral-300 px-4 py-2 text-xs uppercase tracking-editorial">ログアウト</button>
     </section>
   </div>
-  <script src="./integration.js?v=20261201-about-member-photos"></script>
+  <script src="./integration.js?v=20261201-home-opening-image"></script>
 </body>
 </html>
