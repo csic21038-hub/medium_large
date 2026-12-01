@@ -36,8 +36,10 @@
     about_material_detail: 'Materials: PLA filament',
     about_person_1_name: 'プロフィール 1',
     about_person_1_bio: '',
+    about_person_1_image_url: '',
     about_person_2_name: 'プロフィール 2',
     about_person_2_bio: '',
+    about_person_2_image_url: '',
     contact_heading: 'GET IN TOUCH',
     contact_intro: '作品のご購入、搬入・設置方法、展示のご相談は下記よりお気軽にお問い合わせください。',
     contact_org_label: '団体名',
@@ -200,6 +202,11 @@
     }));
   }
 
+  function storedProductImageUrl(value) {
+    const allowedPrefix = `${config.supabaseUrl}/storage/v1/object/public/product-images/`;
+    return typeof value === 'string' && value.startsWith(allowedPrefix) ? value : '';
+  }
+
   function homeImageUrls(content) {
     let urls = [];
     try {
@@ -258,9 +265,22 @@
   function applyPageContent(content) {
     const values = cleanPageContent(content);
     Object.entries(values).forEach(([key, value]) => {
-      if (['home_hero_image_url', 'home_hero_image_urls', 'contact_instagram_url'].includes(key)) return;
+      if (['home_hero_image_url', 'home_hero_image_urls', 'contact_instagram_url'].includes(key) || key.endsWith('_image_url')) return;
       const element = document.getElementById(`content-${key}`);
       if (element) element.textContent = value;
+    });
+    [1, 2].forEach((person) => {
+      const photo = document.getElementById(`content-about_person_${person}_image`);
+      if (!photo) return;
+      const url = storedProductImageUrl(values[`about_person_${person}_image_url`]);
+      if (url) {
+        photo.src = url;
+        photo.alt = values[`about_person_${person}_name`] || `プロフィール ${person}`;
+        photo.classList.remove('hidden');
+      } else {
+        photo.removeAttribute('src');
+        photo.classList.add('hidden');
+      }
     });
     const heroImage = document.getElementById('content-home_hero_image');
     if (heroImage) {
@@ -320,6 +340,22 @@
               <button type="button" data-reset-home-image class="text-[11px] underline">元の画像に戻す</button>
             </div>
           </div>` : ''}
+        ${group.page === 'about' ? [1, 2].map((person) => {
+          const key = `about_person_${person}_image_url`;
+          const imageUrl = storedProductImageUrl(values[key]);
+          return `<input type="hidden" name="${key}" value="${escapeHtml(imageUrl)}" />
+            <div class="sm:col-span-2">
+              <p class="text-xs text-neutral-500 mb-1">${person}人目の写真</p>
+              <label data-person-image-drop="${person}" class="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-neutral-300 bg-neutral-50 p-3 text-center text-xs text-neutral-500 hover:border-neutral-500">
+                <img data-person-image-preview="${person}" ${imageUrl ? `src="${escapeHtml(imageUrl)}"` : ''} alt="${person}人目の写真プレビュー" class="${imageUrl ? '' : 'hidden'} max-h-40 max-w-full object-contain" />
+                <span data-person-image-prompt="${person}">${imageUrl ? '写真をドロップ、またはクリックして変更' : '写真をここにドラッグ＆ドロップ、またはクリックして選択'}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-person-image-file="${person}" class="sr-only" />
+              </label>
+              <div class="mt-1 flex items-center gap-3"><p data-person-image-status="${person}" class="text-[11px] text-neutral-400">JPEG / PNG / WebP / AVIF・5MBまで</p>
+                <button type="button" data-clear-person-image="${person}" class="text-[11px] underline">写真を外す</button>
+              </div>
+            </div>`;
+        }).join('') : ''}
         ${group.fields.map(([key, label, type = 'text']) => `<label class="text-xs text-neutral-500 ${type === 'textarea' ? 'sm:col-span-2' : ''}">${escapeHtml(label)}${type === 'textarea'
           ? `<textarea name="${key}" maxlength="1500" rows="4" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900">${escapeHtml(values[key])}</textarea>`
           : `<input name="${key}" maxlength="1500" value="${escapeHtml(values[key])}" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" />`}</label>`).join('')}
@@ -458,6 +494,10 @@
       void uploadHomeImages(event.target.closest('[data-page-content]'), [...event.target.files]);
       event.target.value = '';
     }
+    if (event.target.matches('[data-person-image-file]') && event.target.files?.[0]) {
+      void uploadPersonImage(event.target.closest('[data-page-content]'), Number(event.target.dataset.personImageFile), event.target.files[0]);
+      event.target.value = '';
+    }
     if (event.target.matches('[data-select-all-products]')) {
       editorProducts.querySelectorAll('[data-select-product]').forEach((checkbox) => {
         checkbox.checked = event.target.checked;
@@ -549,17 +589,56 @@
     }
   }
 
+  async function uploadPersonImage(form, person, file) {
+    if (!form || ![1, 2].includes(person)) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+    const status = form.querySelector(`[data-person-image-status="${person}"]`);
+    if (!allowedTypes.includes(file.type)) {
+      status.textContent = 'JPEG、PNG、WebP、AVIF形式の写真を選んでください。';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      status.textContent = '写真は5MB以下にしてください。';
+      return;
+    }
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' })[file.type];
+    status.textContent = '写真をアップロードしています…';
+    const { data, error } = await supabase.storage.from('product-images').upload(`about/member-${person}/${crypto.randomUUID()}.${extension}`, file, {
+      contentType: file.type, cacheControl: '3600', upsert: false
+    });
+    if (error) {
+      status.textContent = `アップロードできませんでした: ${error.message}`;
+      return;
+    }
+    const { data: publicFile } = supabase.storage.from('product-images').getPublicUrl(data.path);
+    const urlField = form.elements[`about_person_${person}_image_url`];
+    const preview = form.querySelector(`[data-person-image-preview="${person}"]`);
+    urlField.value = publicFile.publicUrl;
+    preview.src = publicFile.publicUrl;
+    preview.classList.remove('hidden');
+    form.querySelector(`[data-person-image-prompt="${person}"]`).textContent = '写真をドロップ、またはクリックして変更';
+    status.textContent = '写真を追加しました。ABOUT の内容を保存すると公開されます。';
+  }
+
   editorProducts.addEventListener('dragover', (event) => {
-    const drop = event.target.closest('[data-image-drop], [data-page-image-drop]');
+    const drop = event.target.closest('[data-image-drop], [data-page-image-drop], [data-person-image-drop]');
     if (!drop) return;
     event.preventDefault();
     drop.classList.add('border-black', 'bg-neutral-100');
   });
   editorProducts.addEventListener('dragleave', (event) => {
-    const drop = event.target.closest('[data-image-drop], [data-page-image-drop]');
+    const drop = event.target.closest('[data-image-drop], [data-page-image-drop], [data-person-image-drop]');
     if (drop && !drop.contains(event.relatedTarget)) drop.classList.remove('border-black', 'bg-neutral-100');
   });
   editorProducts.addEventListener('drop', (event) => {
+    const personDrop = event.target.closest('[data-person-image-drop]');
+    if (personDrop) {
+      event.preventDefault();
+      personDrop.classList.remove('border-black', 'bg-neutral-100');
+      const file = event.dataTransfer?.files?.[0];
+      if (file) void uploadPersonImage(personDrop.closest('[data-page-content]'), Number(personDrop.dataset.personImageDrop), file);
+      return;
+    }
     const pageDrop = event.target.closest('[data-page-image-drop]');
     if (pageDrop) {
       event.preventDefault();
@@ -725,6 +804,18 @@
   });
 
   editorProducts.addEventListener('click', async (event) => {
+    const clearPersonImageButton = event.target.closest('[data-clear-person-image]');
+    if (clearPersonImageButton) {
+      const form = clearPersonImageButton.closest('[data-page-content]');
+      const person = Number(clearPersonImageButton.dataset.clearPersonImage);
+      form.elements[`about_person_${person}_image_url`].value = '';
+      const preview = form.querySelector(`[data-person-image-preview="${person}"]`);
+      preview.removeAttribute('src');
+      preview.classList.add('hidden');
+      form.querySelector(`[data-person-image-prompt="${person}"]`).textContent = '写真をここにドラッグ＆ドロップ、またはクリックして選択';
+      form.querySelector(`[data-person-image-status="${person}"]`).textContent = 'ABOUT の内容を保存すると、サイトから写真が外れます。';
+      return;
+    }
     const moveHomeImageButton = event.target.closest('[data-move-home-image]');
     if (moveHomeImageButton) {
       const form = moveHomeImageButton.closest('[data-page-content]');
