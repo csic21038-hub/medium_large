@@ -40,7 +40,7 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-white text-[#111111] selection:bg-black selection:text-white">
-  <div id="home-intro" class="fixed inset-0 z-[100] items-center justify-center bg-white" style="display:none; opacity:1; transition:opacity 1.2s ease" aria-hidden="true">
+  <div id="home-intro" class="fixed inset-0 z-[100] items-center justify-center bg-white" style="display:none; opacity:0; transition:opacity 1.2s ease" aria-hidden="true">
     <img src="./assets/home-intro.png" alt="Medium large opening image" class="h-full w-full object-contain" />
   </div>
   <script>
@@ -50,11 +50,12 @@
       document.body.style.overflow = 'hidden';
       intro.style.display = 'flex';
       const beginFade = () => {
-        window.setTimeout(() => { intro.style.opacity = '0'; }, 1800);
+        window.requestAnimationFrame(() => { intro.style.opacity = '1'; });
+        window.setTimeout(() => { intro.style.opacity = '0'; }, 2400);
         window.setTimeout(() => {
           intro.remove();
           document.body.style.overflow = '';
-        }, 3000);
+        }, 3600);
       };
       if (image.complete) beginFade();
       else {
@@ -705,6 +706,6 @@
       <button id="editor-logout" type="button" class="hidden border border-neutral-300 px-4 py-2 text-xs uppercase tracking-editorial">ログアウト</button>
     </section>
   </div>
-  <script src="./integration.js?v=20261201-home-opening-image"></script>
+  <script src="./integration.js?v=20261201-home-opening-fade"></script>
 </body>
 </html>
