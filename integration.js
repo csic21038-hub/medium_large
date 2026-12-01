@@ -34,6 +34,10 @@
     about_material_label: 'MATERIALS',
     about_material_title: 'PLAフィラメント',
     about_material_detail: 'Materials: PLA filament',
+    about_person_1_name: 'プロフィール 1',
+    about_person_1_bio: '',
+    about_person_2_name: 'プロフィール 2',
+    about_person_2_bio: '',
     contact_heading: 'GET IN TOUCH',
     contact_intro: '作品のご購入、搬入・設置方法、展示のご相談は下記よりお気軽にお問い合わせください。',
     contact_org_label: '団体名',
@@ -68,12 +72,11 @@
       ]
     },
     {
-      page: 'about', title: 'ABOUT の編集', description: '紹介文、作品情報、素材情報を変更できます。',
+      page: 'about', title: 'ABOUT の編集', description: 'ページの紹介文と2人分の個人紹介を編集できます。',
       fields: [
         ['about_heading', '見出し'], ['about_body', '紹介文', 'textarea'],
-        ['about_work_label', '作品カードの小見出し'], ['about_work_title', '作品名'],
-        ['about_work_detail', '作品の説明'], ['about_material_label', '素材カードの小見出し'],
-        ['about_material_title', '素材名'], ['about_material_detail', '素材の説明']
+        ['about_person_1_name', '1人目の名前'], ['about_person_1_bio', '1人目の紹介文', 'textarea'],
+        ['about_person_2_name', '2人目の名前'], ['about_person_2_bio', '2人目の紹介文', 'textarea']
       ]
     },
     {
