@@ -15,10 +15,7 @@
     try {
       const requestedPage = new URLSearchParams(window.location.search).get('page');
       const isHome = !requestedPage || requestedPage === 'home';
-      if (isHome && !sessionStorage.getItem('medium-large-home-intro-seen')) {
-        sessionStorage.setItem('medium-large-home-intro-seen', '1');
-        window.MEDIUM_LARGE_SHOW_HOME_INTRO = true;
-      }
+      if (isHome) window.MEDIUM_LARGE_SHOW_HOME_INTRO = true;
     } catch { /* Keep the page usable when browser storage is unavailable. */ }
   </script>
   <style>
