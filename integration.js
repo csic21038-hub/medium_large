@@ -212,16 +212,37 @@
   }
 
   let homeHeroIndex = 0;
+  let homeHeroShowingNext = false;
   let homeHeroTimer;
   function showHomeHeroImage(index) {
     const image = document.getElementById('content-home_hero_image');
+    const nextImage = document.getElementById('content-home_hero_image_next');
     const controls = document.getElementById('home-hero-controls');
     const indicators = document.getElementById('home-hero-indicators');
-    if (!image || !controls || !indicators || !image.dataset.carouselUrls) return;
+    if (!image || !nextImage || !controls || !indicators || !image.dataset.carouselUrls) return;
     const urls = JSON.parse(image.dataset.carouselUrls);
     if (!urls.length) return;
-    homeHeroIndex = (index + urls.length) % urls.length;
-    image.src = urls[homeHeroIndex];
+    const targetIndex = (index + urls.length) % urls.length;
+    if (targetIndex !== homeHeroIndex) {
+      const currentImage = homeHeroShowingNext ? nextImage : image;
+      const incomingImage = homeHeroShowingNext ? image : nextImage;
+      let fadeStarted = false;
+      const beginFade = () => {
+        if (fadeStarted) return;
+        fadeStarted = true;
+        requestAnimationFrame(() => {
+          incomingImage.classList.remove('opacity-0');
+          incomingImage.classList.add('opacity-100');
+          currentImage.classList.remove('opacity-100');
+          currentImage.classList.add('opacity-0');
+          homeHeroShowingNext = !homeHeroShowingNext;
+        });
+      };
+      incomingImage.onload = beginFade;
+      incomingImage.src = urls[targetIndex];
+      if (incomingImage.complete && incomingImage.naturalWidth > 0) beginFade();
+      homeHeroIndex = targetIndex;
+    }
     indicators.innerHTML = urls.map((_, dotIndex) => `<button type="button" data-hero-index="${dotIndex}" aria-label="${dotIndex + 1}枚目の画像を表示" aria-current="${dotIndex === homeHeroIndex ? 'true' : 'false'}" class="h-2 w-2 rounded-full border border-white ${dotIndex === homeHeroIndex ? 'bg-white' : 'bg-transparent'}"></button>`).join('');
     controls.classList.toggle('hidden', urls.length < 2);
     controls.classList.toggle('flex', urls.length > 1);
@@ -243,8 +264,20 @@
       if (!heroImage.dataset.defaultSrc) heroImage.dataset.defaultSrc = heroImage.getAttribute('src') || '';
       const savedImages = homeImageUrls(values);
       const imageList = savedImages.length ? savedImages : [heroImage.dataset.defaultSrc];
+      const nextImage = document.getElementById('content-home_hero_image_next');
       heroImage.dataset.carouselUrls = JSON.stringify(imageList);
       heroImage.alt = values.home_hero_alt;
+      heroImage.src = imageList[0];
+      heroImage.classList.remove('opacity-0');
+      heroImage.classList.add('opacity-100');
+      if (nextImage) {
+        nextImage.onload = null;
+        nextImage.src = imageList[0];
+        nextImage.classList.remove('opacity-100');
+        nextImage.classList.add('opacity-0');
+      }
+      homeHeroIndex = 0;
+      homeHeroShowingNext = false;
       showHomeHeroImage(0);
       clearInterval(homeHeroTimer);
       if (imageList.length > 1) homeHeroTimer = setInterval(() => showHomeHeroImage(homeHeroIndex + 1), 5000);
