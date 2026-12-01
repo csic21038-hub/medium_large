@@ -10,7 +10,7 @@
   const logoutButton = document.getElementById('editor-logout');
   const defaultMenuItems = [
     { label: 'HOME', href: '#top' },
-    { label: 'SCULPTURE', href: '#sculpture' },
+    { label: 'SHOP', href: '#sculpture' },
     { label: 'ABOUT', href: '#about' },
     { label: 'GET IN TOUCH', href: '#contact' }
   ];
@@ -169,10 +169,12 @@
 
   function cleanMenuItems(items) {
     if (!Array.isArray(items)) return defaultMenuItems;
-    return items.slice(0, 20).map((item) => ({
-      label: String(item?.label || '').trim().slice(0, 60),
-      href: safeMenuHref(item?.href)
-    })).filter((item) => item.label && item.href);
+    return items.slice(0, 20).map((item) => {
+      const href = safeMenuHref(item?.href);
+      const savedLabel = String(item?.label || '').trim().slice(0, 60);
+      const label = savedLabel.toUpperCase() === 'SCULPTURE' && href === '?page=shop' ? 'SHOP' : savedLabel;
+      return { label, href };
+    }).filter((item) => item.label && item.href);
   }
 
   function applyMenuItems(items) {
