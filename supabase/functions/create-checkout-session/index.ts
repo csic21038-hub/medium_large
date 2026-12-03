@@ -2,7 +2,7 @@ import Stripe from 'npm:stripe@23.2.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 
 const corsHeaders = {
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
@@ -16,6 +16,9 @@ Deno.serve(async (request) => {
   try { requestOrigin = new URL(origin || ''); } catch { /* Leave checkout closed when the origin is missing or invalid. */ }
   try {
     const siteUrl = new URL(configuredSiteUrl || '');
+    const hostedTestOrigin = checkoutMode === 'test'
+      && requestOrigin?.protocol === 'https:'
+      && requestOrigin.origin === 'https://csic21038-hub.github.io';
     const localTestUrl = checkoutMode === 'test'
       && siteUrl.protocol === 'http:'
       && ['localhost', '127.0.0.1'].includes(siteUrl.hostname);
@@ -25,6 +28,10 @@ Deno.serve(async (request) => {
     if (localTestOrigin) {
       // Local test ports can change when another program already uses the default port.
       siteBaseUrl = requestOrigin!.origin;
+      allowedOrigin = requestOrigin!.origin;
+    } else if (hostedTestOrigin) {
+      // GitHub Pages path for the hosted storefront; only the test environment may use it.
+      siteBaseUrl = 'https://csic21038-hub.github.io/medium_large';
       allowedOrigin = requestOrigin!.origin;
     } else if (siteUrl.protocol === 'https:' || localTestUrl) {
       siteBaseUrl = siteUrl.toString().replace(/\/$/, '');
@@ -81,17 +88,25 @@ Deno.serve(async (request) => {
       .select('id,title,price,size,material,status,is_published,checkout_enabled,shipping_mode')
       .in('id', [...quantities.keys()]);
     if (error || !products || products.length !== quantities.size) return Response.json({ error: 'A product is unavailable.' }, { status: 409, headers });
-    if (products.some((product) => !product.is_published || !product.checkout_enabled || product.status !== 'available' || product.shipping_mode !== 'flat_rate')) {
+    const unavailable = products.some((product) => !product.is_published || (checkoutMode !== 'test' && (!product.checkout_enabled || product.status !== 'available' || product.shipping_mode !== 'flat_rate')));
+    if (unavailable) {
       return Response.json({ error: 'A cart item requires a separate shipping quote.' }, { status: 409, headers });
     }
 
-    const lineItems = products.map((product) => ({
-      quantity: quantities.get(product.id)!,
-      price_data: {
-        currency: 'jpy',
-        unit_amount: product.price,
-        product_data: { name: product.title, description: `${product.size} · ${product.material}` }
+    const { data: stripeProducts } = await stripe.products.list({ active: true, limit: 100 });
+    const catalogByStoreId = new Map<string, Stripe.Product>();
+    for (const item of stripeProducts) {
+      if (item.metadata.store_source === 'medium_large' && item.metadata.store_product_id) {
+        catalogByStoreId.set(item.metadata.store_product_id, item);
       }
+    }
+    const lineItems = await Promise.all(products.map(async (product) => {
+      const stripeProduct = catalogByStoreId.get(product.id);
+      if (!stripeProduct) throw new Error(`商品「${product.title}」がStripeの商品カタログにありません。先にカタログを同期してください。`);
+      const { data: prices } = await stripe.prices.list({ product: stripeProduct.id, active: true, limit: 100 });
+      const price = prices.find((item) => item.currency === 'jpy' && item.unit_amount === product.price);
+      if (!price) throw new Error(`商品「${product.title}」の価格がStripeの商品カタログと一致しません。`);
+      return { price: price.id, quantity: quantities.get(product.id)! };
     }));
     const shippingOptions = checkoutMode === 'test'
       ? [{ shipping_rate_data: { type: 'fixed_amount' as const, display_name: 'テスト用送料（0円）', fixed_amount: { amount: 0, currency: 'jpy' } } }]

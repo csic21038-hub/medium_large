@@ -983,19 +983,24 @@
   });
 
   window.startStripeCheckout = async (cart) => {
-    // Local checkout is safe to expose without a query flag because the Edge
-    // Function independently requires test mode, a test Stripe key, and this
-    // exact localhost origin. The public site remains disabled by config.
+    // The hosted storefront may start a test checkout, but the Edge Function
+    // independently limits this origin to test mode and a test Stripe key.
     const localTestCheckout = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    if (!config.stripeCheckoutEnabled && !localTestCheckout) {
-      showToast('テスト決済はこのパソコンで開いたローカルページからお試しください。');
+    const hostedTestCheckout = window.location.origin === 'https://csic21038-hub.github.io'
+      && window.location.pathname.startsWith('/medium_large/');
+    if (!config.stripeCheckoutEnabled && !localTestCheckout && !(config.stripeTestCheckoutEnabled && hostedTestCheckout)) {
+      showToast('このページからの決済は現在利用できません。');
       return;
     }
     const items = cart.map(({ id, qty }) => ({ id, quantity: qty }));
     const { data, error } = await supabase.functions.invoke('create-checkout-session', { body: { items } });
     if (error || !data?.url) {
       console.error('Stripe Checkout could not start.', error || data);
-      showToast('決済を開始できませんでした。メールでお問い合わせください。');
+      let detail = data?.error || '';
+      try {
+        if (!detail && error?.context?.json) detail = (await error.context.json())?.error || '';
+      } catch { /* Keep the friendly fallback when the function has no readable error body. */ }
+      showToast(detail ? `決済を開始できませんでした: ${detail}` : '決済を開始できませんでした。カタログを同期して再試行してください。');
       return;
     }
     window.location.assign(data.url);
