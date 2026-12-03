@@ -32,7 +32,7 @@ Deno.serve(async (request) => {
   const testKey = stripeKey?.startsWith('sk_test_') || stripeKey?.startsWith('rk_test_');
   const liveKey = stripeKey?.startsWith('sk_live_') || stripeKey?.startsWith('rk_live_');
   const keyMatchesMode = (checkoutMode === 'test' && testKey) || (checkoutMode === 'live' && liveKey);
-  if (!keyMatchesMode || !shippingRateId || Deno.env.get('CHECKOUT_ENABLED') !== 'true') {
+  if (!keyMatchesMode || (checkoutMode === 'live' && !shippingRateId) || Deno.env.get('CHECKOUT_ENABLED') !== 'true') {
     return Response.json({ error: 'Checkout is not configured for the selected mode.' }, { status: 503, headers });
   }
 
@@ -84,13 +84,16 @@ Deno.serve(async (request) => {
         product_data: { name: product.title, description: `${product.size} · ${product.material}` }
       }
     }));
+    const shippingOptions = checkoutMode === 'test'
+      ? [{ shipping_rate_data: { type: 'fixed_amount' as const, display_name: 'テスト用送料（0円）', fixed_amount: { amount: 0, currency: 'jpy' } } }]
+      : [{ shipping_rate: shippingRateId! }];
     const metadataItems = products.map((product) => ({ id: product.id, quantity: quantities.get(product.id), title: product.title, unit_amount: product.price }));
     const randomLetters = Array.from({ length: 8 }, () => String.fromCharCode(97 + crypto.getRandomValues(new Uint8Array(1))[0] % 26)).join('');
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: lineItems,
       shipping_address_collection: { allowed_countries: ['JP'] },
-      shipping_options: [{ shipping_rate: shippingRateId }],
+      shipping_options: shippingOptions,
       success_url: `${siteBaseUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteBaseUrl}/?checkout=cancelled`,
       metadata: { items: JSON.stringify(metadataItems) },

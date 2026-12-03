@@ -25,7 +25,7 @@ The checkout button stays disabled on the public site by default. For local test
 
 - `CHECKOUT_MODE=test` — selects the isolated test environment.
 - `STRIPE_SECRET_KEY` — use a sandbox test key (`rk_test_` restricted key preferred; never use a live key for testing).
-- `STRIPE_SHIPPING_RATE_ID` — a shipping rate created inside the same sandbox.
+- Test mode uses a clearly labeled ¥0 shipping option so it can be tried before real shipping costs are decided. `STRIPE_SHIPPING_RATE_ID` is only required later for live mode and must come from the live Stripe account.
 - `STRIPE_WEBHOOK_SECRET` — the sandbox webhook signing secret for the deployed `stripe-webhook` function.
 - `CHECKOUT_SITE_URL=http://localhost:4173` — for local-only testing; the function only permits this HTTP localhost URL in test mode.
 - `CHECKOUT_ENABLED=true` — set only after all sandbox values above are configured.
