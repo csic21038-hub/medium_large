@@ -956,7 +956,9 @@
   });
 
   window.startStripeCheckout = async (cart) => {
-    if (!config.stripeCheckoutEnabled) {
+    const localTestCheckout = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+      && new URLSearchParams(window.location.search).get('checkout-test') === '1';
+    if (!config.stripeCheckoutEnabled && !localTestCheckout) {
       showToast('オンライン決済は準備中です。作品のご購入はメールでお問い合わせください。');
       return;
     }

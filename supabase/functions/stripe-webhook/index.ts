@@ -5,12 +5,16 @@ const corsHeaders = { 'Access-Control-Allow-Origin': 'null' };
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: corsHeaders });
+  const checkoutMode = Deno.env.get('CHECKOUT_MODE');
   const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
   const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const signature = request.headers.get('stripe-signature');
-  if (!stripeKey || !webhookSecret || !supabaseUrl || !serviceRoleKey || !signature) {
+  const testKey = stripeKey?.startsWith('sk_test_') || stripeKey?.startsWith('rk_test_');
+  const liveKey = stripeKey?.startsWith('sk_live_') || stripeKey?.startsWith('rk_live_');
+  const keyMatchesMode = (checkoutMode === 'test' && testKey) || (checkoutMode === 'live' && liveKey);
+  if (!keyMatchesMode || !webhookSecret || !supabaseUrl || !serviceRoleKey || !signature) {
     return new Response('Webhook is not configured.', { status: 503, headers: corsHeaders });
   }
 
@@ -22,6 +26,9 @@ Deno.serve(async (request) => {
   } catch (error) {
     console.warn('Rejected Stripe webhook with an invalid signature.', error instanceof Error ? error.message : 'unknown error');
     return new Response('Invalid signature.', { status: 400, headers: corsHeaders });
+  }
+  if (event.livemode !== (checkoutMode === 'live')) {
+    return new Response('Event mode does not match checkout mode.', { status: 400, headers: corsHeaders });
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });

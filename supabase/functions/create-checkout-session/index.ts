@@ -7,13 +7,17 @@ const corsHeaders = {
 };
 
 Deno.serve(async (request) => {
+  const checkoutMode = Deno.env.get('CHECKOUT_MODE');
   const origin = request.headers.get('origin');
   const configuredSiteUrl = Deno.env.get('CHECKOUT_SITE_URL');
   let siteBaseUrl = '';
   let allowedOrigin = 'null';
   try {
     const siteUrl = new URL(configuredSiteUrl || '');
-    if (siteUrl.protocol === 'https:') {
+    const localTestUrl = checkoutMode === 'test'
+      && siteUrl.protocol === 'http:'
+      && ['localhost', '127.0.0.1'].includes(siteUrl.hostname);
+    if (siteUrl.protocol === 'https:' || localTestUrl) {
       siteBaseUrl = siteUrl.toString().replace(/\/$/, '');
       allowedOrigin = siteUrl.origin;
     }
@@ -25,8 +29,11 @@ Deno.serve(async (request) => {
 
   const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
   const shippingRateId = Deno.env.get('STRIPE_SHIPPING_RATE_ID');
-  if (!stripeKey || !shippingRateId || Deno.env.get('CHECKOUT_ENABLED') !== 'true') {
-    return Response.json({ error: 'Checkout is not configured for live use.' }, { status: 503, headers });
+  const testKey = stripeKey?.startsWith('sk_test_') || stripeKey?.startsWith('rk_test_');
+  const liveKey = stripeKey?.startsWith('sk_live_') || stripeKey?.startsWith('rk_live_');
+  const keyMatchesMode = (checkoutMode === 'test' && testKey) || (checkoutMode === 'live' && liveKey);
+  if (!keyMatchesMode || !shippingRateId || Deno.env.get('CHECKOUT_ENABLED') !== 'true') {
+    return Response.json({ error: 'Checkout is not configured for the selected mode.' }, { status: 503, headers });
   }
 
   const publishableKey = request.headers.get('apikey') || '';
