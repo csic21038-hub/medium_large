@@ -26,7 +26,10 @@ Deno.serve(async (request) => {
     const configuredUrl = new URL(configuredSiteUrl);
     const localTestOrigin = mode === 'test' && requestUrl.protocol === 'http:'
       && ['localhost', '127.0.0.1'].includes(requestUrl.hostname);
+    const publishedSiteOrigin = requestUrl.protocol === 'https:'
+      && requestUrl.origin === 'https://csic21038-hub.github.io';
     if (localTestOrigin) allowedOrigin = requestUrl.origin;
+    else if (publishedSiteOrigin) allowedOrigin = requestUrl.origin;
     else if (configuredUrl.protocol === 'https:' && configuredUrl.origin === requestUrl.origin) allowedOrigin = requestUrl.origin;
   } catch { /* Reject missing or invalid browser origins. */ }
   const headers = { ...corsHeaders, 'Access-Control-Allow-Origin': allowedOrigin || 'null' };
