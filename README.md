@@ -6,7 +6,7 @@ Static storefront connected to GitHub and Supabase, with a guarded Stripe Checko
 
 ## Local preview
 
-Run `node server.js`, then open `http://localhost:4173/?editor=1`. Add `http://localhost:4173/**` to Supabase Auth's allowed redirect URLs for local account confirmation. For a hosted site, configure its HTTPS URL there as well.
+Run `node server.js`, then open `http://localhost:4174/?editor=1`. Add `http://localhost:4174/**` to Supabase Auth's allowed redirect URLs for local account confirmation. For a hosted site, configure its HTTPS URL there as well.
 
 ## Supabase
 
@@ -21,7 +21,7 @@ To use the editor:
 
 ## Stripe
 
-The checkout button stays disabled on the public site by default. For local testing only, open `http://localhost:4173/?editor=1&checkout-test=1`; this local-only switch still requires the Supabase function to be explicitly configured in test mode. The server-side functions in `supabase/functions/` re-read product prices from Supabase and save orders only from signature-verified webhook events. The checkout function refuses keys that do not match `CHECKOUT_MODE` (`test` requires `sk_test_` or `rk_test_`; `live` requires `sk_live_` or `rk_live_`). For local test checkout, set these Edge Function secrets in Supabase using values from a Stripe sandbox:
+The checkout button stays disabled on the public site by default. For local testing only, open `http://localhost:4174/?editor=1&checkout-test=1` (the launcher opens the configured local port); this local-only switch still requires the Supabase function to be explicitly configured in test mode. The server-side functions in `supabase/functions/` re-read product prices from Supabase and save orders only from signature-verified webhook events. The checkout function refuses keys that do not match `CHECKOUT_MODE` (`test` requires `sk_test_` or `rk_test_`; `live` requires `sk_live_` or `rk_live_`). For local test checkout, set these Edge Function secrets in Supabase using values from a Stripe sandbox:
 
 - `CHECKOUT_MODE=test` — selects the isolated test environment.
 - `STRIPE_SECRET_KEY` — use a sandbox test key (`rk_test_` restricted key preferred; never use a live key for testing).
@@ -31,5 +31,7 @@ The checkout button stays disabled on the public site by default. For local test
 - `CHECKOUT_ENABLED=true` — set only after all sandbox values above are configured.
 
 In the Stripe sandbox, create a webhook endpoint at `https://nnqtlogxwdpncqrayjtm.supabase.co/functions/v1/stripe-webhook` and subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `checkout.session.async_payment_failed`. Keep `site-config.js` set to `stripeCheckoutEnabled: false`; the public site remains closed while the local test URL is enabled. To test a payment, add an eligible product and use Stripe's documented test card details.
+
+The editor's **Stripeテストカタログへ同期** button copies shop product names, descriptions, Supabase-hosted images, and JPY prices to Stripe's test-mode Product Catalog. Saving or deleting a shop item runs the same synchronization automatically. Deploy `supabase/functions/sync-stripe-catalog/index.ts` as the `sync-stripe-catalog` Edge Function; it verifies the signed-in Supabase admin and only accepts a Stripe test key. Unpublished or deleted items are archived in Stripe, while changed prices create a new Stripe Price and set it as the product's default. Supabase remains the editable source of truth.
 
 For a future live launch, create a separate live configuration and webhook, set `CHECKOUT_MODE=live`, and enable the public client only after the live flow is reviewed. Never put Stripe keys in `site-config.js` or any browser code.

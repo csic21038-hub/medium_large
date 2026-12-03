@@ -12,12 +12,21 @@ Deno.serve(async (request) => {
   const configuredSiteUrl = Deno.env.get('CHECKOUT_SITE_URL');
   let siteBaseUrl = '';
   let allowedOrigin = 'null';
+  let requestOrigin: URL | null = null;
+  try { requestOrigin = new URL(origin || ''); } catch { /* Leave checkout closed when the origin is missing or invalid. */ }
   try {
     const siteUrl = new URL(configuredSiteUrl || '');
     const localTestUrl = checkoutMode === 'test'
       && siteUrl.protocol === 'http:'
       && ['localhost', '127.0.0.1'].includes(siteUrl.hostname);
-    if (siteUrl.protocol === 'https:' || localTestUrl) {
+    const localTestOrigin = checkoutMode === 'test'
+      && requestOrigin?.protocol === 'http:'
+      && ['localhost', '127.0.0.1'].includes(requestOrigin.hostname);
+    if (localTestOrigin) {
+      // Local test ports can change when another program already uses the default port.
+      siteBaseUrl = requestOrigin!.origin;
+      allowedOrigin = requestOrigin!.origin;
+    } else if (siteUrl.protocol === 'https:' || localTestUrl) {
       siteBaseUrl = siteUrl.toString().replace(/\/$/, '');
       allowedOrigin = siteUrl.origin;
     }

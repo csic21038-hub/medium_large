@@ -115,6 +115,27 @@
     return `¥${Number(price).toLocaleString('ja-JP')}`;
   }
 
+  async function syncStripeCatalog(savedMessage = '') {
+    const syncButton = editorProducts.querySelector('[data-sync-stripe-catalog]');
+    if (syncButton) syncButton.disabled = true;
+    statusEl.textContent = '商品をStripeのテスト用カタログに同期しています…';
+    const { data, error } = await supabase.functions.invoke('sync-stripe-catalog', { body: {} });
+    if (syncButton?.isConnected) syncButton.disabled = false;
+    if (error || !data) {
+      const detail = error?.message || '接続できませんでした。';
+      statusEl.textContent = `${savedMessage ? `${savedMessage} ` : ''}Stripeへの同期に失敗しました: ${detail}。「Stripeテストカタログへ同期」を押して再試行できます。`;
+      console.error('Stripe catalog sync failed.', error || data);
+      return false;
+    }
+    if (data.errors?.length) {
+      const first = data.errors[0];
+      statusEl.textContent = `${savedMessage ? `${savedMessage} ` : ''}${data.synced}件は同期しましたが、${data.errors.length}件で止まりました。${first.title}: ${first.message}`;
+      return false;
+    }
+    statusEl.textContent = `${savedMessage ? `${savedMessage} ` : ''}Stripeテストカタログに${data.synced}件を同期しました${data.archived ? `。非公開・削除済み${data.archived}件はアーカイブしました` : ''}。`;
+    return true;
+  }
+
   async function loadProducts() {
     const { data, error } = await supabase
       .from('store_products')
@@ -465,11 +486,12 @@
       ${newProductForm}<div class="pt-4 flex flex-wrap items-center justify-between gap-3">
         <h3 class="text-xs uppercase tracking-editorial font-medium">登録済みの作品</h3>
         <div class="flex items-center gap-2">
+          <button type="button" data-sync-stripe-catalog class="border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40">Stripeテストカタログへ同期</button>
           <label class="flex items-center gap-2 text-xs text-neutral-600"><input type="checkbox" data-select-all-products />すべて選択</label>
           <button type="button" data-delete-selected-products disabled class="border border-red-300 text-red-700 px-3 py-2 text-xs disabled:opacity-40">選択した作品を削除（0）</button>
         </div>
       </div>
-      <p class="pb-2 text-xs text-neutral-500">「上へ」「下へ」で公開サイトの表示順を変更できます。</p>
+      <p class="pb-2 text-xs text-neutral-500">作品の保存後は、名前・画像・価格・説明をStripeのテスト用商品カタログにも同期します。「上へ」「下へ」で公開サイトの表示順を変更できます。</p>
       ${(data || []).map((product, index, products) => editorRow(product, false, index, products.length)).join('')}`;
     const homeContentForm = editorProducts.querySelector('[data-page-content][data-page-key="home"]');
     if (homeContentForm) renderHomeImageList(homeContentForm);
@@ -704,8 +726,8 @@
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form).entries());
     const price = Number(values.price);
-    if (!Number.isSafeInteger(price) || price < 0) {
-      statusEl.textContent = '価格は0以上の整数で入力してください。';
+    if (!Number.isSafeInteger(price) || price < 1) {
+      statusEl.textContent = 'Stripeに登録する価格は1円以上の整数で入力してください。';
       return;
     }
     const patch = {
@@ -745,9 +767,9 @@
       statusEl.textContent = `保存できませんでした: ${error.message}`;
       return;
     }
-    statusEl.textContent = isNew ? '作品を追加しました。' : '保存しました。';
     await loadProducts();
     await refreshEditor();
+    await syncStripeCatalog(isNew ? '作品を追加しました。' : '作品を保存しました。');
   });
 
   editorProducts.addEventListener('submit', async (event) => {
@@ -806,6 +828,11 @@
   });
 
   editorProducts.addEventListener('click', async (event) => {
+    const syncStripeButton = event.target.closest('[data-sync-stripe-catalog]');
+    if (syncStripeButton) {
+      await syncStripeCatalog();
+      return;
+    }
     const clearPersonImageButton = event.target.closest('[data-clear-person-image]');
     if (clearPersonImageButton) {
       const form = clearPersonImageButton.closest('[data-page-content]');
@@ -927,8 +954,8 @@
       state.cart = state.cart.filter((item) => !ids.includes(item.id));
       renderGrid();
       renderCart();
-      statusEl.textContent = `${selectedProducts.length} 件の作品を削除しました。`;
       await refreshEditor();
+      await syncStripeCatalog(`${selectedProducts.length}件の作品をサイトから削除しました。`);
       return;
     }
 
@@ -951,15 +978,17 @@
     state.cart = state.cart.filter((item) => item.id !== productId);
     renderGrid();
     renderCart();
-    statusEl.textContent = `「${title}」を削除しました。`;
     await refreshEditor();
+    await syncStripeCatalog(`「${title}」をサイトから削除しました。`);
   });
 
   window.startStripeCheckout = async (cart) => {
-    const localTestCheckout = ['localhost', '127.0.0.1'].includes(window.location.hostname)
-      && new URLSearchParams(window.location.search).get('checkout-test') === '1';
+    // Local checkout is safe to expose without a query flag because the Edge
+    // Function independently requires test mode, a test Stripe key, and this
+    // exact localhost origin. The public site remains disabled by config.
+    const localTestCheckout = ['localhost', '127.0.0.1'].includes(window.location.hostname);
     if (!config.stripeCheckoutEnabled && !localTestCheckout) {
-      showToast('オンライン決済は準備中です。作品のご購入はメールでお問い合わせください。');
+      showToast('テスト決済はこのパソコンで開いたローカルページからお試しください。');
       return;
     }
     const items = cart.map(({ id, qty }) => ({ id, quantity: qty }));
