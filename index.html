@@ -309,11 +309,21 @@
         <select id="shipping-region" class="w-full border border-neutral-300 px-3 py-2 text-sm">
           <option value="">配送先地域を選択</option>
           <option value="tokyo">東京都内</option>
-          <option value="kanto_south">関東の他県・南東北・信越・北陸・中部</option>
-          <option value="tohoku_kansai">北東北・関西</option>
+          <option value="kanto_other">関東（東京都以外）</option>
+          <option value="south_tohoku">南東北</option>
+          <option value="shinetsu_hokuriku_tokai">信越・東海・北陸</option>
+          <option value="north_tohoku">北東北</option>
+          <option value="kansai">関西</option>
           <option value="chugoku_shikoku">中国・四国</option>
-          <option value="hokkaido_kyushu">北海道・九州</option>
+          <option value="hokkaido">北海道</option>
+          <option value="north_kyushu">北九州</option>
+          <option value="south_kyushu">南九州</option>
           <option value="okinawa">沖縄</option>
+        </select>
+        <label id="shipping-package-size-wrap" for="shipping-package-size" class="hidden block text-xs text-neutral-600">《esque》L の梱包後サイズ</label>
+        <select id="shipping-package-size" class="hidden w-full border border-neutral-300 px-3 py-2 text-sm">
+          <option value="200">200サイズ以内（外寸3辺合計200cm以内）</option>
+          <option value="220">220サイズ以内（200cm超〜220cm）</option>
         </select>
         <p id="cart-shipping-note" class="text-[11px] leading-relaxed text-neutral-500">送料を表示するには配送先地域を選択してください。梱包費は作品価格に含まれます。</p>
         <div class="flex items-center justify-between text-sm">
@@ -411,7 +421,8 @@
       filter: 'all',
       search: '',
       cart: [],
-      shippingRegion: (() => { try { return localStorage.getItem('medium-large-shipping-region') || ''; } catch { return ''; } })(),
+      shippingRegion: (() => { try { const saved = localStorage.getItem('medium-large-shipping-region') || ''; return ['kanto_south', 'tohoku_kansai', 'hokkaido_kyushu'].includes(saved) ? '' : saved; } catch { return ''; } })(),
+      shippingPackageSize: (() => { try { return localStorage.getItem('medium-large-shipping-package-size') || '200'; } catch { return '200'; } })(),
       activeProductId: null
     };
 
@@ -424,6 +435,8 @@
     const cartTotalEl = document.getElementById('cart-total');
     const cartShippingNoteEl = document.getElementById('cart-shipping-note');
     const shippingRegionEl = document.getElementById('shipping-region');
+    const shippingPackageSizeEl = document.getElementById('shipping-package-size');
+    const shippingPackageSizeWrapEl = document.getElementById('shipping-package-size-wrap');
     const checkoutBtn = document.getElementById('checkout-btn');
     const toastEl = document.getElementById('toast');
     let toastTimer = null;
@@ -492,7 +505,10 @@
       cartCountEl.textContent = String(totalQty);
       cartSubtotalEl.textContent = '¥' + subtotal.toLocaleString('ja-JP');
       shippingRegionEl.value = state.shippingRegion;
-      const shipping = window.getCartShippingQuote(state.cart, state.shippingRegion);
+      shippingPackageSizeWrapEl.classList.toggle('hidden', !state.cart.some((item) => productShippingSizeCm(item.size) === 90));
+      shippingPackageSizeEl.classList.toggle('hidden', !state.cart.some((item) => productShippingSizeCm(item.size) === 90));
+      shippingPackageSizeEl.value = state.shippingPackageSize;
+      const shipping = window.getCartShippingQuote(state.cart, state.shippingRegion, state.shippingPackageSize);
       cartShippingEl.textContent = shipping.fee == null ? (shipping.needsQuote ? '個別見積もり' : '地域を選択') : `¥${shipping.fee.toLocaleString('ja-JP')}`;
       cartTotalEl.textContent = shipping.fee == null ? (shipping.needsQuote ? '個別見積もり' : '地域を選択') : `¥${(subtotal + shipping.fee).toLocaleString('ja-JP')}`;
       cartShippingNoteEl.textContent = shipping.note;
@@ -521,13 +537,19 @@
     }
 
     const SHIPPING_RATES = {
-      tokyo: { label: '東京都内', 10: 390, 30: 1090, 60: 2090 },
-      kanto_south: { label: '関東の他県・南東北・信越・北陸・中部', 10: 390, 30: 1230, 60: 2630 },
-      tohoku_kansai: { label: '北東北・関西', 10: 390, 30: 1350, 60: 2780 },
-      chugoku_shikoku: { label: '中国・四国', 10: 390, 30: 1480, 60: 2930 },
-      hokkaido_kyushu: { label: '北海道・九州', 10: 390, 30: 1740, 60: 3250 },
-      okinawa: { label: '沖縄', 10: 390, 30: 2070, 60: 4030 }
+      tokyo: { label: '東京都内', 10: 390, 30: 1090, 60: 2090, 200: 3480, 220: 4070 },
+      kanto_other: { label: '関東（東京都以外）', 10: 390, 30: 1230, 60: 2630, 200: 3480, 220: 4070 },
+      south_tohoku: { label: '南東北', 10: 390, 30: 1230, 60: 2630, 200: 4600 },
+      shinetsu_hokuriku_tokai: { label: '信越・東海・北陸', 10: 390, 30: 1230, 60: 2630, 200: 4480 },
+      north_tohoku: { label: '北東北', 10: 390, 30: 1350, 60: 2780, 200: 4890 },
+      kansai: { label: '関西', 10: 390, 30: 1350, 60: 2780, 200: 4480, 220: 5240 },
+      chugoku_shikoku: { label: '中国・四国', 10: 390, 30: 1480, 60: 2930, 200: 4890 },
+      hokkaido: { label: '北海道', 10: 390, 30: 1740, 60: 3250, 200: 5890 },
+      north_kyushu: { label: '北九州', 10: 390, 30: 1740, 60: 3250, 200: 5360 },
+      south_kyushu: { label: '南九州', 10: 390, 30: 1740, 60: 3250, 200: 5890 },
+      okinawa: { label: '沖縄本島', 10: 390, 30: 2070, 60: 4030, 200: 22660 }
     };
+    const SAGAWA_200_RATE_VALID_UNTIL = Date.parse('2027-01-01T00:00:00+09:00');
 
     function productShippingSizeCm(size) {
       const normalized = String(size || '').replace(/[０-９]/g, digit => String.fromCharCode(digit.charCodeAt(0) - 0xFEE0)).replace(/ｍｍ/gi, 'mm').replace(/ｃｍ/gi, 'cm').replace(/ｍ/gi, 'm').replace(/,/g, '');
@@ -539,19 +561,23 @@
       return values.length ? Math.max(...values) : null;
     }
 
-    window.getCartShippingQuote = (cart, region) => {
+    window.getCartShippingQuote = (cart, region, packageSize = '200') => {
       if (!cart?.length) return { region, fee: 0, tier: null, needsQuote: false, note: '梱包費は作品価格に含まれます。送料は配送先地域と作品サイズから計算します。' };
       const sizes = cart.map(item => productShippingSizeCm(item.size));
       const largestSize = sizes.some(size => size == null) ? null : Math.max(...sizes);
-      let tier = largestSize == null ? 'quote' : largestSize <= 10 ? 10 : largestSize <= 30 ? 30 : largestSize <= 60 ? 60 : 'quote';
+      let tier = largestSize == null ? 'quote' : largestSize <= 10 ? 10 : largestSize <= 30 ? 30 : largestSize <= 60 ? 60 : largestSize === 90 ? Number(packageSize) : 'quote';
       const totalQty = cart.reduce((sum, item) => sum + Number(item.qty || 1), 0);
       if (totalQty > 1 && tier !== 'quote') tier = tier === 10 ? 30 : tier === 30 ? 60 : 'quote';
-      if (tier === 'quote') return { region, tier, fee: null, needsQuote: true, note: '90cm以上の作品、または60cm作品を含むまとめ買いは個別見積もりです。お問い合わせください。' };
+      if (tier === 'quote') return { region, tier, fee: null, needsQuote: true, note: '60cm作品を含むまとめ買い、または送料サイズを確定できない作品は個別見積もりです。お問い合わせください。' };
+      if (tier >= 200 && Date.now() >= SAGAWA_200_RATE_VALID_UNTIL) return { region, tier, fee: null, needsQuote: true, note: '佐川急便の運賃改定日（2027年1月1日）以降の発送分は、改定後料金を確認して個別にご案内します。' };
       if (!SHIPPING_RATES[region]) return { region: '', tier, fee: null, needsQuote: false, note: '送料を表示するには配送先地域を選択してください。梱包費は作品価格に含まれます。' };
       const fee = SHIPPING_RATES[region][tier];
-      const tierLabel = tier === 10 ? '定形外郵便（150g以内想定）' : tier === 30 ? 'ヤマト運輸 80サイズ' : 'ヤマト運輸 140サイズ';
+      if (fee == null) return { region, tier, fee: null, needsQuote: true, note: 'この地域の220サイズ運賃は未登録のため、個別にお見積もりします。' };
+      const tierLabel = tier === 10 ? '定形外郵便（150g以内想定）' : tier === 30 ? 'ヤマト運輸 80サイズ' : tier === 60 ? 'ヤマト運輸 140サイズ' : `佐川急便 ${tier}サイズ`;
       const addressNote = 'Stripeの配送先住所は、選択した地域と一致させてください。';
-      const note = tier === 10
+      const note = tier >= 200
+        ? `梱包費¥2,000は作品価格に含まれます。送料は${tierLabel}を1箱分表示しています。梱包後の外寸3辺合計が${tier}cm以内であることを発送前に確認します。2027年1月1日以降発送分は改定後運賃を確認して個別にご案内します。${addressNote}`
+        : tier === 10
         ? `梱包費込み。${tierLabel}の送料¥390です。100g以内は¥290、250g以内は¥450のため、発送前に総重量を確認します。${addressNote}`
         : `梱包費は作品価格に含まれます。${tierLabel}の送料を1箱分表示しています。${addressNote}`;
       return { region, regionLabel: SHIPPING_RATES[region].label, tier, fee, needsQuote: false, shippingLabel: tierLabel, note };
@@ -562,11 +588,20 @@
       try { localStorage.setItem('medium-large-shipping-region', state.shippingRegion); } catch { /* Keep the current selection for this page view. */ }
       renderCart();
     });
+    shippingPackageSizeEl.addEventListener('change', () => {
+      state.shippingPackageSize = shippingPackageSizeEl.value;
+      try { localStorage.setItem('medium-large-shipping-package-size', state.shippingPackageSize); } catch { /* Keep the current selection for this page view. */ }
+      renderCart();
+    });
 
     function addToCart(productId) {
       const p = PRODUCTS.find(x => x.id === productId);
       if (!p || p.status !== 'available') {
         showToast('この作品は現在準備中です。お問い合わせよりご連絡ください。');
+        return;
+      }
+      if (p.shipping_mode === 'quote' || productShippingSizeCm(p.size) > 90) {
+        showToast('この作品は送料個別見積もりのため、カート購入できません。お問い合わせください。');
         return;
       }
       const existing = state.cart.find(x => x.id === productId);
@@ -599,8 +634,10 @@
         <p><span class="text-neutral-400 inline-block w-24">素材</span> ${escapeProductText(p.material)}</p>
       `;
       const addBtn = document.getElementById('modal-add-cart-btn');
+      const quoteOnly = p.shipping_mode === 'quote' || productShippingSizeCm(p.size) > 90;
+      addBtn.classList.toggle('hidden', quoteOnly);
       addBtn.textContent = p.status === 'available' ? 'ADD TO CART' : 'COMING SOON';
-      addBtn.disabled = p.status !== 'available';
+      addBtn.disabled = p.status !== 'available' || quoteOnly;
       modal.classList.remove('hidden');
     }
 
@@ -719,7 +756,7 @@
 
     checkoutBtn.addEventListener('click', () => {
       if (typeof window.startStripeCheckout === 'function') {
-        window.startStripeCheckout(state.cart, state.shippingRegion);
+        window.startStripeCheckout(state.cart, state.shippingRegion, state.shippingPackageSize);
       } else {
         showToast('購入手続きは medium.large0407@gmail.com までお問い合わせください');
       }
@@ -741,7 +778,7 @@
       },
       shipping: {
         title: 'SHIPPING POLICY',
-        body: '<p>大型彫刻作品（1.8m）の配送・搬入方法や送料については、お届け先地域に合わせて個別にお見積り・ご案内いたします。</p>'
+        body: '<p>90cm作品は、梱包後の外寸3辺合計が200cm以内（重量50kg以内）なら、カートでお届け先別の佐川急便200サイズ送料を表示します。200cmを超え220cm以内の場合は、カートで220サイズを選択してください（関東・関西以外は個別見積もりです）。作品価格に梱包費2,000円を含み、送料は別途です。2027年1月1日以降の発送分は運賃改定後の料金を個別にご案内します。大型彫刻作品（1.8m）は配送・搬入方法と送料を個別にお見積りします。</p>'
       },
       contact: {
         title: 'CONTACT INFORMATION',
@@ -784,6 +821,6 @@
       <button id="editor-logout" type="button" class="hidden border border-neutral-300 px-4 py-2 text-xs uppercase tracking-editorial">ログアウト</button>
     </section>
   </div>
-  <script src="./integration.js?v=20261210-cart-shipping"></script>
+  <script src="./integration.js?v=20261210-sagawa-90cm"></script>
 </body>
 </html>

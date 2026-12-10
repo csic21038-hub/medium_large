@@ -21,6 +21,7 @@
     home_hero_image_url: '',
     home_hero_image_urls: '[]',
     home_hero_alt: 'Medium large — Landscape',
+    home_hero_height: '70',
     home_shop_heading: 'SHOP SCULPTURE',
     shop_filter_all: 'ALL',
     shop_filter_pla: 'PLA',
@@ -58,7 +59,7 @@
   };
   const pageContentGroups = [
     {
-      page: 'home', title: 'HOME の編集', description: '上部のお知らせとメイン画像を変更できます。',
+      page: 'home', title: 'HOME の編集', description: '上部のお知らせ、メイン画像、画像の高さを変更できます。',
       fields: [
         ['home_announcement_1', '上部のお知らせ 1'],
         ['home_announcement_2', '上部のお知らせ 2'],
@@ -223,6 +224,7 @@
       const value = typeof content?.[key] === 'string' ? content[key] : fallback;
       return [key, value.slice(0, ['home_hero_image_urls', 'shop_filter_options'].includes(key) ? 5000 : 1500)];
     }));
+    values.home_hero_height = String(Math.max(35, Math.min(100, Number.parseInt(values.home_hero_height, 10) || 70)));
     if (typeof content?.shop_filter_options !== 'string') {
       values.shop_filter_options = JSON.stringify([
         { id: 'pla', label: content?.shop_filter_pla || defaultPageContent.shop_filter_pla },
@@ -360,6 +362,9 @@
       const nextImage = document.getElementById('content-home_hero_image_next');
       heroImage.dataset.carouselUrls = JSON.stringify(imageList);
       heroImage.alt = values.home_hero_alt;
+      const heroHeight = Number.parseInt(values.home_hero_height, 10);
+      const heroCarousel = document.getElementById('home-hero-carousel');
+      if (heroCarousel) heroCarousel.style.height = `clamp(300px, ${heroHeight}vh, 1200px)`;
       heroImage.src = imageList[0];
       heroImage.classList.remove('opacity-0');
       heroImage.classList.add('opacity-100');
@@ -405,6 +410,10 @@
         ${group.page === 'home' ? `<input type="hidden" name="home_hero_image_url" value="" />
           <input type="hidden" name="home_hero_image_urls" value="${escapeHtml(JSON.stringify(homeImageUrls(values)))}" />
           <div class="sm:col-span-2">
+            <label class="mb-3 block text-xs text-neutral-500">HOME 画像の高さ <span data-home-hero-height-value>${escapeHtml(values.home_hero_height)}</span>vh
+              <input type="range" name="home_hero_height" min="35" max="100" step="1" value="${escapeHtml(values.home_hero_height)}" data-home-hero-height class="mt-2 block w-full accent-black" />
+              <span class="mt-1 flex justify-between text-[10px] text-neutral-400"><span>低く</span><span>高く</span></span>
+            </label>
             <p class="text-xs text-neutral-500 mb-1">HOME の画像（最大10枚・5秒ごとに切り替わります）</p>
             <label data-page-image-drop class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-neutral-300 bg-neutral-50 p-3 text-center text-xs text-neutral-500 hover:border-neutral-500">
               <span data-page-image-prompt>画像を複数選択、またはここにまとめてドラッグ＆ドロップ</span>
@@ -562,6 +571,16 @@
     deleteSelected.disabled = selected.length === 0;
     deleteSelected.textContent = `選択した作品を削除（${selected.length}）`;
   }
+
+  editorProducts.addEventListener('input', (event) => {
+    const slider = event.target.closest('[data-home-hero-height]');
+    if (!slider) return;
+    const height = Math.max(35, Math.min(100, Number.parseInt(slider.value, 10) || 70));
+    const output = slider.closest('label')?.querySelector('[data-home-hero-height-value]');
+    if (output) output.textContent = String(height);
+    const carousel = document.getElementById('home-hero-carousel');
+    if (carousel) carousel.style.height = `clamp(300px, ${height}vh, 1200px)`;
+  });
 
   editorProducts.addEventListener('change', (event) => {
     if (event.target.matches('[data-image-file]') && event.target.files?.[0]) {
@@ -1067,23 +1086,24 @@
     await syncStripeCatalog(`「${title}」をサイトから削除しました。`);
   });
 
-  window.startStripeCheckout = async (cart, shippingRegion) => {
+  window.startStripeCheckout = async (cart, shippingRegion, shippingPackageSize = '200') => {
     // The hosted storefront may start a test checkout, but the Edge Function
     // independently limits this origin to test mode and a test Stripe key.
     const localTestCheckout = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const localFileTestCheckout = window.location.protocol === 'file:' && config.stripeTestCheckoutEnabled;
     const hostedTestCheckout = window.location.origin === 'https://csic21038-hub.github.io'
       && window.location.pathname.startsWith('/medium_large/');
-    if (!config.stripeCheckoutEnabled && !localTestCheckout && !(config.stripeTestCheckoutEnabled && hostedTestCheckout)) {
+    if (!config.stripeCheckoutEnabled && !localTestCheckout && !localFileTestCheckout && !(config.stripeTestCheckoutEnabled && hostedTestCheckout)) {
       showToast('このページからの決済は現在利用できません。');
       return;
     }
-    const shipping = window.getCartShippingQuote?.(cart, shippingRegion);
+    const shipping = window.getCartShippingQuote?.(cart, shippingRegion, shippingPackageSize);
     if (!shippingRegion || !shipping || shipping.needsQuote || shipping.fee == null) {
       showToast(shipping?.needsQuote ? 'この作品の送料は個別見積もりです。お問い合わせください。' : '決済前に配送先地域を選択してください。');
       return;
     }
     const items = cart.map(({ id, qty }) => ({ id, quantity: qty }));
-    const { data, error } = await supabase.functions.invoke('create-checkout-session', { body: { items, shipping_region: shippingRegion } });
+    const { data, error } = await supabase.functions.invoke('create-checkout-session', { body: { items, shipping_region: shippingRegion, shipping_package_size: Number(shippingPackageSize) } });
     if (error || !data?.url) {
       console.error('Stripe Checkout could not start.', error || data);
       let detail = data?.error || '';
