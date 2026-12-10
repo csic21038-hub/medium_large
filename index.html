@@ -173,7 +173,7 @@
         <h2 class="text-xs uppercase tracking-editorial font-medium">
           <span id="content-home_shop_heading">SHOP SCULPTURE</span>
         </h2>
-        <div class="flex items-center gap-2 text-[11px] uppercase tracking-editorial">
+        <div id="shop-filter-buttons" class="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-editorial">
           <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 bg-[#111111] text-white"><span id="content-shop_filter_all">ALL</span></button>
           <button type="button" data-filter="pla" class="filter-btn px-3 py-1.5 border border-neutral-300 hover:border-black"><span id="content-shop_filter_pla">PLA</span></button>
           <button type="button" data-filter="concrete" class="filter-btn px-3 py-1.5 border border-neutral-300 hover:border-black"><span id="content-shop_filter_concrete">CONCRETE</span></button>
@@ -586,16 +586,29 @@
       renderGrid();
     });
 
-    document.querySelectorAll('.filter-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.filter = btn.dataset.filter;
-        document.querySelectorAll('.filter-btn').forEach(b => {
-          b.className = 'filter-btn px-3 py-1.5 border border-neutral-300 hover:border-black';
-        });
-        btn.className = 'filter-btn px-3 py-1.5 bg-[#111111] text-white';
-        renderGrid();
+    const shopFilterButtons = document.getElementById('shop-filter-buttons');
+    function refreshShopFilterButtons() {
+      shopFilterButtons?.querySelectorAll('.filter-btn').forEach((button) => {
+        button.className = button.dataset.filter === state.filter
+          ? 'filter-btn px-3 py-1.5 bg-[#111111] text-white'
+          : 'filter-btn px-3 py-1.5 border border-neutral-300 hover:border-black';
       });
+    }
+    shopFilterButtons?.addEventListener('click', (event) => {
+      const button = event.target.closest('.filter-btn');
+      if (!button) return;
+      state.filter = button.dataset.filter;
+      refreshShopFilterButtons();
+      renderGrid();
     });
+    window.setShopMaterialFilters = (filters) => {
+      if (!shopFilterButtons || !Array.isArray(filters)) return;
+      const validFilters = filters.filter((filter) => filter && filter.id && filter.label);
+      if (state.filter !== 'all' && !validFilters.some((filter) => filter.id === state.filter)) state.filter = 'all';
+      shopFilterButtons.innerHTML = `<button type="button" data-filter="all" class="filter-btn px-3 py-1.5"><span id="content-shop_filter_all">${escapeProductText(document.getElementById('content-shop_filter_all')?.textContent || 'ALL')}</span></button>${validFilters.map((filter) => `<button type="button" data-filter="${escapeProductText(filter.id)}" class="filter-btn px-3 py-1.5"><span>${escapeProductText(filter.label)}</span></button>`).join('')}`;
+      refreshShopFilterButtons();
+      renderGrid();
+    };
 
     gridEl.addEventListener('click', (e) => {
       const card = e.target.closest('[data-product-id]');
@@ -703,6 +716,6 @@
       <button id="editor-logout" type="button" class="hidden border border-neutral-300 px-4 py-2 text-xs uppercase tracking-editorial">ログアウト</button>
     </section>
   </div>
-  <script src="./integration.js?v=20261203-hosted-test"></script>
+  <script src="./integration.js?v=20261210-shop-filters"></script>
 </body>
 </html>

@@ -25,6 +25,7 @@
     shop_filter_all: 'ALL',
     shop_filter_pla: 'PLA',
     shop_filter_concrete: 'CONCRETE',
+    shop_filter_options: '[{"id":"pla","label":"PLA"},{"id":"concrete","label":"CONCRETE"}]',
     shop_empty_message: '該当する作品が見つかりませんでした。',
     about_heading: 'ABOUT MEDIUM LARGE',
     about_body: '建築・空間に留まらず、曖昧さや既存の価値観の揺らぎを求め、創作を続けている。',
@@ -69,7 +70,6 @@
       page: 'shop', title: 'SHOP SCULPTURE の編集', description: '見出しと絞り込みボタンを変更できます。作品名・価格・説明・画像は「登録済みの作品」で編集します。',
       fields: [
         ['home_shop_heading', 'ページの見出し'], ['shop_filter_all', 'すべて表示ボタン'],
-        ['shop_filter_pla', 'PLA ボタン'], ['shop_filter_concrete', 'コンクリートボタン'],
         ['shop_empty_message', '該当作品がないときの文章', 'textarea']
       ]
     },
@@ -219,10 +219,39 @@
   }
 
   function cleanPageContent(content) {
-    return Object.fromEntries(Object.entries(defaultPageContent).map(([key, fallback]) => {
+    const values = Object.fromEntries(Object.entries(defaultPageContent).map(([key, fallback]) => {
       const value = typeof content?.[key] === 'string' ? content[key] : fallback;
-      return [key, value.slice(0, key === 'home_hero_image_urls' ? 5000 : 1500)];
+      return [key, value.slice(0, ['home_hero_image_urls', 'shop_filter_options'].includes(key) ? 5000 : 1500)];
     }));
+    if (typeof content?.shop_filter_options !== 'string') {
+      values.shop_filter_options = JSON.stringify([
+        { id: 'pla', label: content?.shop_filter_pla || defaultPageContent.shop_filter_pla },
+        { id: 'concrete', label: content?.shop_filter_concrete || defaultPageContent.shop_filter_concrete }
+      ]);
+    }
+    return values;
+  }
+
+  function cleanShopFilters(value) {
+    let parsed;
+    try { parsed = JSON.parse(value || '[]'); } catch { parsed = []; }
+    if (!Array.isArray(parsed)) parsed = [];
+    const seen = new Set();
+    return parsed.slice(0, 12).map((item) => {
+      const id = String(item?.id || '').trim().toLowerCase();
+      const label = String(item?.label || '').trim().slice(0, 40);
+      if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(id) || id === 'all' || !label || seen.has(id)) return null;
+      seen.add(id);
+      return { id, label };
+    }).filter(Boolean);
+  }
+
+  function shopFilterEditorRow(filter = { id: '', label: '' }) {
+    return `<div data-shop-filter-row class="grid sm:grid-cols-[1fr_1fr_auto] gap-2 border border-neutral-200 p-3">
+      <label class="text-xs text-neutral-500">素材の種類（英字）<input name="shop_filter_id" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}" value="${escapeHtml(filter.id)}" placeholder="例: resin" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+      <label class="text-xs text-neutral-500">ボタンに表示する名前<input name="shop_filter_label" maxlength="40" value="${escapeHtml(filter.label)}" placeholder="例: RESIN" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+      <button type="button" data-remove-shop-filter class="self-end border border-neutral-300 px-3 py-2 text-xs hover:bg-neutral-50">削除</button>
+    </div>`;
   }
 
   function storedProductImageUrl(value) {
@@ -292,6 +321,7 @@
       const element = document.getElementById(`content-${key}`);
       if (element) element.textContent = value;
     });
+    window.setShopMaterialFilters?.(cleanShopFilters(values.shop_filter_options));
     [1, 2].forEach((person) => {
       const photo = document.getElementById(`content-about_person_${person}_image`);
       if (!photo) return;
@@ -350,6 +380,11 @@
       <h3 class="text-xs uppercase tracking-editorial font-medium">${escapeHtml(group.title)}</h3>
       <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
       <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
+        ${group.page === 'shop' ? `<div class="sm:col-span-2 space-y-2">
+          <p class="text-xs text-neutral-500">「ALL」の横に出る絞り込みボタンです。素材の種類は、作品編集の「素材の種類」と同じ英字で登録してください。</p>
+          <div data-shop-filter-list class="space-y-2">${cleanShopFilters(values.shop_filter_options).map(shopFilterEditorRow).join('')}</div>
+          <button type="button" data-add-shop-filter class="border border-neutral-300 px-3 py-2 text-xs">絞り込みボタンを追加</button>
+        </div>` : ''}
         ${group.page === 'home' ? `<input type="hidden" name="home_hero_image_url" value="" />
           <input type="hidden" name="home_hero_image_urls" value="${escapeHtml(JSON.stringify(homeImageUrls(values)))}" />
           <div class="sm:col-span-2">
@@ -425,7 +460,7 @@
         <p data-image-status class="mt-1 text-[11px] text-neutral-400">JPEG / PNG / WebP / AVIF・5MBまで</p>
       </div>
       <label class="text-xs text-neutral-500">公開状態<select name="status" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900"><option value="available" ${product.status === 'available' ? 'selected' : ''}>販売中</option><option value="preparing" ${product.status === 'preparing' ? 'selected' : ''}>準備中</option><option value="sold_out" ${product.status === 'sold_out' ? 'selected' : ''}>売り切れ</option></select></label>
-      <label class="text-xs text-neutral-500">素材の種類<select name="material_group" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900"><option value="pla" ${product.material_group === 'pla' ? 'selected' : ''}>PLA</option><option value="concrete" ${product.material_group === 'concrete' ? 'selected' : ''}>コンクリート</option></select></label>
+      <label class="text-xs text-neutral-500">素材の種類（絞り込み用）<input name="material_group" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}" value="${escapeHtml(product.material_group || '')}" placeholder="例: pla" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
       <label class="text-xs text-neutral-500 flex items-center gap-2 pt-5"><input name="is_published" type="checkbox" ${product.is_published ? 'checked' : ''} />サイトに表示</label>
       <div class="sm:col-span-2 grid grid-cols-[1fr_auto] gap-2">
         <button class="bg-black text-white px-4 py-2 text-xs uppercase tracking-editorial">${isNew ? '作品を追加' : '保存'}</button>
@@ -777,6 +812,19 @@
     if (contentForm) {
       event.preventDefault();
       const changes = Object.fromEntries(new FormData(contentForm).entries());
+      if (contentForm.dataset.pageKey === 'shop') {
+        const rows = [...contentForm.querySelectorAll('[data-shop-filter-row]')];
+        const filters = rows.map((row) => ({
+          id: row.querySelector('[name="shop_filter_id"]').value.trim().toLowerCase(),
+          label: row.querySelector('[name="shop_filter_label"]').value.trim()
+        }));
+        const ids = filters.map((filter) => filter.id);
+        if (filters.length > 12 || filters.some((filter) => !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(filter.id) || filter.id === 'all' || !filter.label) || new Set(ids).size !== ids.length) {
+          statusEl.textContent = '絞り込みは最大12個です。素材の種類は英数字で入力し、重複しない値と表示名を設定してください。';
+          return;
+        }
+        changes.shop_filter_options = JSON.stringify(filters);
+      }
       if (changes.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changes.contact_email)) {
         statusEl.textContent = 'メールアドレスの形式を確認してください。';
         return;
@@ -828,6 +876,24 @@
   });
 
   editorProducts.addEventListener('click', async (event) => {
+    const addShopFilterButton = event.target.closest('[data-add-shop-filter]');
+    if (addShopFilterButton) {
+      const form = addShopFilterButton.closest('[data-page-content]');
+      const list = form?.querySelector('[data-shop-filter-list]');
+      if (!list) return;
+      if (list.querySelectorAll('[data-shop-filter-row]').length >= 12) {
+        statusEl.textContent = '絞り込みボタンは最大12個までです。';
+        return;
+      }
+      list.insertAdjacentHTML('beforeend', shopFilterEditorRow());
+      list.querySelector('[data-shop-filter-row]:last-child [name="shop_filter_id"]')?.focus();
+      return;
+    }
+    const removeShopFilterButton = event.target.closest('[data-remove-shop-filter]');
+    if (removeShopFilterButton) {
+      removeShopFilterButton.closest('[data-shop-filter-row]')?.remove();
+      return;
+    }
     const syncStripeButton = event.target.closest('[data-sync-stripe-catalog]');
     if (syncStripeButton) {
       await syncStripeCatalog();
