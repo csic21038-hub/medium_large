@@ -421,7 +421,18 @@
     const state = {
       filter: 'all',
       search: '',
-      cart: [],
+      cart: (() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('medium-large-cart') || '[]');
+          if (!Array.isArray(saved)) return [];
+          return saved.filter((item) => item && typeof item.id === 'string' && Number.isInteger(Number(item.qty)) && Number(item.qty) > 0 && Number(item.qty) <= 10)
+            .map((item) => {
+              const product = PRODUCTS.find((candidate) => candidate.id === item.id);
+              const image = typeof item.image === 'string' && !item.image.startsWith('data:') ? item.image : product?.image || '';
+              return { ...product, ...item, image, qty: Number(item.qty) };
+            });
+        } catch { return []; }
+      })(),
       shippingRegion: (() => { try { const saved = localStorage.getItem('medium-large-shipping-region') || ''; return ['kanto_south', 'tohoku_kansai', 'hokkaido_kyushu'].includes(saved) ? '' : saved; } catch { return ''; } })(),
       activeProductId: null
     };
@@ -498,6 +509,11 @@
     }
 
     function renderCart() {
+      try {
+        localStorage.setItem('medium-large-cart', JSON.stringify(state.cart.map(({ id, qty, title, price, size, image }) => ({
+          id, qty, title, price, size, image: typeof image === 'string' && !image.startsWith('data:') ? image : ''
+        }))));
+      } catch { /* Keep the current cart for this page view when browser storage is unavailable. */ }
       const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0);
       const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
       cartCountEl.textContent = String(totalQty);
