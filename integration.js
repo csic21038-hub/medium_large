@@ -768,7 +768,7 @@
     const patch = {
       title: values.title.trim(), price, badge: values.badge.trim(), size: values.size.trim(),
       material: values.material.trim(), category: values.category.trim(), description: values.description.trim(), status: values.status,
-      material_group: values.material_group, image_url: values.image_url.trim() || null,
+      material_group: values.material_group.trim().toLowerCase(), image_url: values.image_url.trim() || null,
       keywords: [values.title, values.size, values.material, values.category].join(' ').toLowerCase().split(/\s+/).filter(Boolean),
       is_published: form.elements.is_published.checked, updated_at: new Date().toISOString()
     };
