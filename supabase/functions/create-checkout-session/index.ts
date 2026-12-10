@@ -178,8 +178,8 @@ Deno.serve(async (request) => {
       line_items: lineItems,
       shipping_address_collection: { allowed_countries: shipping.countries || ['JP'] },
       shipping_options: shippingOptions,
-      success_url: `${siteBaseUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteBaseUrl}/?checkout=cancelled`,
+      success_url: `${siteBaseUrl}/?page=shop&checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteBaseUrl}/?page=shop&checkout=cancelled`,
       metadata: {
         items: JSON.stringify(metadataItems),
         shipping_region: shipping.regionId,
