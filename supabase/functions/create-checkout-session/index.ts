@@ -7,12 +7,12 @@ const corsHeaders = {
 };
 
 const shippingRates: Record<string, { label: string; rates: Record<number, number> }> = {
-  tokyo: { label: '東京都内', rates: { 10: 390, 30: 1090, 60: 2090, 200: 3480, 220: 4070 } },
-  kanto_other: { label: '関東（東京都以外）', rates: { 10: 390, 30: 1230, 60: 2630, 200: 3480, 220: 4070 } },
+  tokyo: { label: '東京都内', rates: { 10: 390, 30: 1090, 60: 2090, 200: 3480 } },
+  kanto_other: { label: '関東（東京都以外）', rates: { 10: 390, 30: 1230, 60: 2630, 200: 3480 } },
   south_tohoku: { label: '南東北', rates: { 10: 390, 30: 1230, 60: 2630, 200: 4600 } },
   shinetsu_hokuriku_tokai: { label: '信越・東海・北陸', rates: { 10: 390, 30: 1230, 60: 2630, 200: 4480 } },
   north_tohoku: { label: '北東北', rates: { 10: 390, 30: 1350, 60: 2780, 200: 4890 } },
-  kansai: { label: '関西', rates: { 10: 390, 30: 1350, 60: 2780, 200: 4480, 220: 5240 } },
+  kansai: { label: '関西', rates: { 10: 390, 30: 1350, 60: 2780, 200: 4480 } },
   chugoku_shikoku: { label: '中国・四国', rates: { 10: 390, 30: 1480, 60: 2930, 200: 4890 } },
   hokkaido: { label: '北海道', rates: { 10: 390, 30: 1740, 60: 3250, 200: 5890 } },
   north_kyushu: { label: '北九州', rates: { 10: 390, 30: 1740, 60: 3250, 200: 5360 } },
@@ -33,18 +33,18 @@ function shippingSizeCm(size: string | null): number | null {
   return values.length ? Math.max(...values) : null;
 }
 
-function calculateShipping(products: Array<{ size: string | null }>, quantities: Map<string, number>, regionId: string, packageSize: number) {
+function calculateShipping(products: Array<{ size: string | null }>, quantities: Map<string, number>, regionId: string) {
   const region = shippingRates[regionId];
   if (!region) throw new Error('配送先地域を選択してください。');
   const dimensions = products.map((product) => shippingSizeCm(product.size));
   const largest = dimensions.some((size) => size == null) ? null : Math.max(...dimensions as number[]);
-  let tier: number | 'quote' = largest == null ? 'quote' : largest <= 10 ? 10 : largest <= 30 ? 30 : largest <= 60 ? 60 : largest === 90 && [200, 220].includes(packageSize) ? packageSize : 'quote';
+  let tier: number | 'quote' = largest == null ? 'quote' : largest <= 10 ? 10 : largest <= 30 ? 30 : largest <= 60 ? 60 : largest === 90 ? 200 : 'quote';
   const totalQuantity = [...quantities.values()].reduce((sum, quantity) => sum + quantity, 0);
   if (totalQuantity > 1 && tier !== 'quote') tier = tier === 10 ? 30 : tier === 30 ? 60 : 'quote';
   if (tier === 'quote') throw new Error('60cmを超える複数作品、または送料サイズを確認できない作品は個別見積もりです。');
   if (tier >= 200 && Date.now() >= sagawaRateChangeAt) throw new Error('2027年1月1日以降の佐川運賃は改定後料金を確認して個別見積もりとなります。');
   const amount = region.rates[tier];
-  if (amount == null) throw new Error('この地域の220サイズ運賃は個別見積もりです。');
+  if (amount == null) throw new Error('この地域の送料は個別見積もりです。');
   const shippingLabel = tier === 10 ? '定形外郵便（150g以内想定）' : tier === 30 ? 'ヤマト運輸 80サイズ' : tier === 60 ? 'ヤマト運輸 140サイズ' : `佐川急便 ${tier}サイズ`;
   return { regionId, regionLabel: region.label, tier, amount, shippingLabel };
 }
@@ -121,7 +121,6 @@ Deno.serve(async (request) => {
     const body = await request.json();
     const requested = Array.isArray(body.items) ? body.items : [];
     const shippingRegionId = typeof body.shipping_region === 'string' ? body.shipping_region : '';
-    const shippingPackageSize = Number(body.shipping_package_size) === 220 ? 220 : 200;
     if (requested.length < 1 || requested.length > 20) return Response.json({ error: 'Invalid cart.' }, { status: 400, headers });
 
     const quantities = new Map<string, number>();
@@ -142,7 +141,7 @@ Deno.serve(async (request) => {
     if (unavailable) {
       return Response.json({ error: 'A cart item requires a separate shipping quote.' }, { status: 409, headers });
     }
-    const shipping = calculateShipping(products, quantities, shippingRegionId, shippingPackageSize);
+    const shipping = calculateShipping(products, quantities, shippingRegionId);
 
     const { data: stripeProducts } = await stripe.products.list({ active: true, limit: 100 });
     const catalogByStoreId = new Map<string, Stripe.Product>();
