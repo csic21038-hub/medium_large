@@ -247,11 +247,27 @@
   }
 
   function shopFilterEditorRow(filter = { id: '', label: '' }) {
-    return `<div data-shop-filter-row class="grid sm:grid-cols-[1fr_1fr_auto] gap-2 border border-neutral-200 p-3">
-      <label class="text-xs text-neutral-500">素材の種類（英字）<input name="shop_filter_id" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}" value="${escapeHtml(filter.id)}" placeholder="例: resin" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+    return `<div data-shop-filter-row class="grid sm:grid-cols-[1fr_auto] gap-2 border border-neutral-200 p-3">
+      <input type="hidden" name="shop_filter_id" value="${escapeHtml(filter.id)}" />
       <label class="text-xs text-neutral-500">ボタンに表示する名前<input name="shop_filter_label" maxlength="40" value="${escapeHtml(filter.label)}" placeholder="例: RESIN" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
       <button type="button" data-remove-shop-filter class="self-end border border-neutral-300 px-3 py-2 text-xs hover:bg-neutral-50">削除</button>
     </div>`;
+  }
+
+  let activeShopFilters = cleanShopFilters(defaultPageContent.shop_filter_options);
+
+  function nextShopFilterId(list) {
+    const existing = new Set([...list.querySelectorAll('[name="shop_filter_id"]')].map((input) => input.value));
+    let number = 1;
+    while (existing.has(`custom_${number}`)) number += 1;
+    return `custom_${number}`;
+  }
+
+  function materialGroupSelect(product) {
+    const options = [...activeShopFilters];
+    const currentId = String(product.material_group || '');
+    if (currentId && !options.some((filter) => filter.id === currentId)) options.push({ id: currentId, label: currentId });
+    return `<label class="text-xs text-neutral-500">絞り込みボタン<select name="material_group" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900">${options.map((filter) => `<option value="${escapeHtml(filter.id)}" ${currentId === filter.id ? 'selected' : ''}>${escapeHtml(filter.label)}</option>`).join('')}</select></label>`;
   }
 
   function storedProductImageUrl(value) {
@@ -316,6 +332,7 @@
 
   function applyPageContent(content) {
     const values = cleanPageContent(content);
+    activeShopFilters = cleanShopFilters(values.shop_filter_options);
     Object.entries(values).forEach(([key, value]) => {
       if (['home_hero_image_url', 'home_hero_image_urls', 'contact_instagram_url'].includes(key) || key.endsWith('_image_url')) return;
       const element = document.getElementById(`content-${key}`);
@@ -381,7 +398,7 @@
       <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
       <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
         ${group.page === 'shop' ? `<div class="sm:col-span-2 space-y-2">
-          <p class="text-xs text-neutral-500">「ALL」の横に出る絞り込みボタンです。素材の種類は、作品編集の「素材の種類」と同じ英字で登録してください。</p>
+          <p class="text-xs text-neutral-500">「ALL」の横に出る絞り込みボタンです。作品編集では、ボタン名を選ぶだけで商品を分類できます。</p>
           <div data-shop-filter-list class="space-y-2">${cleanShopFilters(values.shop_filter_options).map(shopFilterEditorRow).join('')}</div>
           <button type="button" data-add-shop-filter class="border border-neutral-300 px-3 py-2 text-xs">絞り込みボタンを追加</button>
         </div>` : ''}
@@ -460,7 +477,7 @@
         <p data-image-status class="mt-1 text-[11px] text-neutral-400">JPEG / PNG / WebP / AVIF・5MBまで</p>
       </div>
       <label class="text-xs text-neutral-500">公開状態<select name="status" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900"><option value="available" ${product.status === 'available' ? 'selected' : ''}>販売中</option><option value="preparing" ${product.status === 'preparing' ? 'selected' : ''}>準備中</option><option value="sold_out" ${product.status === 'sold_out' ? 'selected' : ''}>売り切れ</option></select></label>
-      <label class="text-xs text-neutral-500">素材の種類（絞り込み用）<input name="material_group" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}" value="${escapeHtml(product.material_group || '')}" placeholder="例: pla" required class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+      ${materialGroupSelect(product)}
       <label class="text-xs text-neutral-500 flex items-center gap-2 pt-5"><input name="is_published" type="checkbox" ${product.is_published ? 'checked' : ''} />サイトに表示</label>
       <div class="sm:col-span-2 grid grid-cols-[1fr_auto] gap-2">
         <button class="bg-black text-white px-4 py-2 text-xs uppercase tracking-editorial">${isNew ? '作品を追加' : '保存'}</button>
@@ -495,15 +512,16 @@
       statusEl.textContent = `作品一覧を読み込めませんでした: ${error.message}`;
       return;
     }
-    const newProductForm = editorRow({
-      title: '', price: '', badge: '', size: '', material: '', category: 'SCULPTURE / 彫刻',
-      description: '', status: 'preparing', is_published: true, material_group: 'pla'
-    }, true);
     const { data: settings, error: settingsError } = await supabase.from('storefront_settings').select('menu_items,page_content').eq('id', 'main').maybeSingle();
     if (settingsError) {
       statusEl.textContent = `メニュー設定を読み込めませんでした: ${settingsError.message}`;
       return;
     }
+    activeShopFilters = cleanShopFilters(cleanPageContent(settings?.page_content || {}).shop_filter_options);
+    const newProductForm = editorRow({
+      title: '', price: '', badge: '', size: '', material: '', category: 'SCULPTURE / 彫刻',
+      description: '', status: 'preparing', is_published: true, material_group: activeShopFilters[0]?.id || ''
+    }, true);
     const menuItems = cleanMenuItems(settings?.menu_items || defaultMenuItems);
     editorProducts.innerHTML = `${pageContentEditor(settings?.page_content || {}, activePage)}
       <section class="mb-8 border border-neutral-200 p-4" aria-label="サイトメニューの編集">
@@ -815,12 +833,12 @@
       if (contentForm.dataset.pageKey === 'shop') {
         const rows = [...contentForm.querySelectorAll('[data-shop-filter-row]')];
         const filters = rows.map((row) => ({
-          id: row.querySelector('[name="shop_filter_id"]').value.trim().toLowerCase(),
+          id: row.querySelector('[name="shop_filter_id"]').value.trim(),
           label: row.querySelector('[name="shop_filter_label"]').value.trim()
         }));
         const ids = filters.map((filter) => filter.id);
-        if (filters.length > 12 || filters.some((filter) => !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(filter.id) || filter.id === 'all' || !filter.label) || new Set(ids).size !== ids.length) {
-          statusEl.textContent = '絞り込みは最大12個です。素材の種類は英数字で入力し、重複しない値と表示名を設定してください。';
+        if (!filters.length || filters.length > 12 || filters.some((filter) => !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(filter.id) || filter.id === 'all' || !filter.label) || new Set(ids).size !== ids.length) {
+          statusEl.textContent = '絞り込みボタンは1〜12個にし、それぞれの表示名を入力してください。';
           return;
         }
         changes.shop_filter_options = JSON.stringify(filters);
@@ -851,6 +869,7 @@
         return;
       }
       applyPageContent(content);
+      if (contentForm.dataset.pageKey === 'shop') await refreshEditor();
       statusEl.textContent = `${pageContentGroups.find((group) => group.page === contentForm.dataset.pageKey)?.title || 'ページ'}を保存しました。`;
       return;
     }
@@ -885,8 +904,8 @@
         statusEl.textContent = '絞り込みボタンは最大12個までです。';
         return;
       }
-      list.insertAdjacentHTML('beforeend', shopFilterEditorRow());
-      list.querySelector('[data-shop-filter-row]:last-child [name="shop_filter_id"]')?.focus();
+      list.insertAdjacentHTML('beforeend', shopFilterEditorRow({ id: nextShopFilterId(list), label: '' }));
+      list.querySelector('[data-shop-filter-row]:last-child [name="shop_filter_label"]')?.focus();
       return;
     }
     const removeShopFilterButton = event.target.closest('[data-remove-shop-filter]');
