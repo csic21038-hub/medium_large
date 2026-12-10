@@ -450,7 +450,7 @@
   function editorRow(product, isNew = false, index = 0, total = 0) {
     const fields = [
       ['title', '作品名', 'text'], ['price', '価格（円）', 'number'],
-      ['badge', 'バッジ', 'text'], ['size', 'サイズ', 'text'],
+      ['size', 'サイズ', 'text'],
       ['material', '素材', 'text'], ['category', 'カテゴリ', 'text'],
       ['description', '説明', 'text']
     ];
@@ -519,7 +519,7 @@
     }
     activeShopFilters = cleanShopFilters(cleanPageContent(settings?.page_content || {}).shop_filter_options);
     const newProductForm = editorRow({
-      title: '', price: '', badge: '', size: '', material: '', category: 'SCULPTURE / 彫刻',
+      title: '', price: '', size: '', material: '', category: 'SCULPTURE / 彫刻',
       description: '', status: 'preparing', is_published: true, material_group: activeShopFilters[0]?.id || ''
     }, true);
     const menuItems = cleanMenuItems(settings?.menu_items || defaultMenuItems);
@@ -784,7 +784,7 @@
       return;
     }
     const patch = {
-      title: values.title.trim(), price, badge: values.badge.trim(), size: values.size.trim(),
+      title: values.title.trim(), price, size: values.size.trim(),
       material: values.material.trim(), category: values.category.trim(), description: values.description.trim(), status: values.status,
       material_group: values.material_group.trim().toLowerCase(), image_url: values.image_url.trim() || null,
       keywords: [values.title, values.size, values.material, values.category].join(' ').toLowerCase().split(/\s+/).filter(Boolean),

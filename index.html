@@ -434,7 +434,6 @@
 
       gridEl.innerHTML = filtered.map(p => {
         const safeTitle = escapeProductText(p.title);
-        const safeBadge = escapeProductText(p.badge);
         const safeId = escapeProductText(p.id);
         const safeImage = escapeProductText(p.image);
         const safePriceLabel = escapeProductText(p.priceLabel);
@@ -451,9 +450,6 @@
           <article class="product-card group cursor-pointer" data-product-id="${safeId}">
             <div class="card-img-wrap relative aspect-[3/2] bg-neutral-100 overflow-hidden mb-3">
               ${media}
-              <span class="absolute top-3 left-3 bg-white/90 text-[#111111] text-[10px] uppercase tracking-editorial px-2.5 py-1">
-                ${safeBadge}
-              </span>
             </div>
             <div class="flex items-baseline justify-between gap-2 text-sm">
               <h3 class="font-normal group-hover:underline underline-offset-4">${safeTitle}</h3>
@@ -716,6 +712,6 @@
       <button id="editor-logout" type="button" class="hidden border border-neutral-300 px-4 py-2 text-xs uppercase tracking-editorial">ログアウト</button>
     </section>
   </div>
-  <script src="./integration.js?v=20261210-shop-filter-labels"></script>
+  <script src="./integration.js?v=20261210-no-product-badges"></script>
 </body>
 </html>
