@@ -6,7 +6,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
-const shippingRates: Record<string, { label: string; rates: Record<number, number> }> = {
+const shippingRates: Record<string, { label: string; rates: Record<number, number>; international?: boolean; countries?: string[] }> = {
   tokyo: { label: '東京都内', rates: { 10: 390, 30: 1090, 60: 2090, 200: 3480 } },
   kanto_other: { label: '関東（東京都以外）', rates: { 10: 390, 30: 1230, 60: 2630, 200: 3480 } },
   south_tohoku: { label: '南東北', rates: { 10: 390, 30: 1230, 60: 2630, 200: 4600 } },
@@ -17,7 +17,12 @@ const shippingRates: Record<string, { label: string; rates: Record<number, numbe
   hokkaido: { label: '北海道', rates: { 10: 390, 30: 1740, 60: 3250, 200: 5890 } },
   north_kyushu: { label: '北九州', rates: { 10: 390, 30: 1740, 60: 3250, 200: 5360 } },
   south_kyushu: { label: '南九州', rates: { 10: 390, 30: 1740, 60: 3250, 200: 5890 } },
-  okinawa: { label: '沖縄本島', rates: { 10: 390, 30: 2070, 60: 4030, 200: 22660 } }
+  okinawa: { label: '沖縄本島', rates: { 10: 390, 30: 2070, 60: 4030, 200: 22660 } },
+  intl_east_asia: { label: '台湾・韓国・中国', international: true, countries: ['TW', 'KR', 'CN'], rates: { 10: 1450, 30: 2200, 60: 4400, 90: 6400 } },
+  intl_asia: { label: '香港・シンガポール・タイなど', international: true, countries: ['HK', 'SG', 'TH', 'MY', 'ID', 'PH', 'VN', 'IN', 'BD', 'LK', 'NP', 'PK', 'MM', 'KH', 'LA', 'BN', 'MO', 'MV'], rates: { 10: 1900, 30: 3150, 60: 5750, 90: 8150 } },
+  intl_europe_oceania: { label: '欧州・カナダ・豪州など', international: true, countries: ['AD', 'AT', 'AU', 'BE', 'BG', 'CA', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GB', 'GR', 'HR', 'HU', 'IE', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'MC', 'MT', 'NL', 'NO', 'NZ', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'SM', 'VA'], rates: { 10: 3150, 30: 4400, 60: 8800, 90: 13000 } },
+  intl_us: { label: '米国', international: true, countries: ['US'], rates: { 10: 3900, 30: 5300, 60: 10300, 90: 20000 } },
+  intl_latam_africa: { label: '中南米（メキシコ除く）・アフリカ', international: true, countries: ['AO', 'AR', 'BF', 'BI', 'BJ', 'BO', 'BW', 'CD', 'CF', 'CG', 'CI', 'CL', 'CM', 'CO', 'CR', 'CV', 'DJ', 'DO', 'DZ', 'EC', 'EG', 'ER', 'ET', 'GA', 'GH', 'GM', 'GN', 'GQ', 'GW', 'KE', 'KM', 'LR', 'LS', 'MA', 'MG', 'ML', 'MR', 'MU', 'MW', 'MZ', 'NA', 'NE', 'NG', 'NI', 'PA', 'PE', 'RW', 'SC', 'SD', 'SL', 'SN', 'SO', 'ST', 'SV', 'SZ', 'TD', 'TG', 'TN', 'TZ', 'UG', 'UY', 'ZA', 'ZM', 'ZW'], rates: { 10: 3600, 30: 5100, 60: 11100, 90: 17100 } }
 };
 const sagawaRateChangeAt = Date.parse('2026-12-31T15:00:00.000Z');
 
@@ -38,15 +43,16 @@ function calculateShipping(products: Array<{ size: string | null }>, quantities:
   if (!region) throw new Error('配送先地域を選択してください。');
   const dimensions = products.map((product) => shippingSizeCm(product.size));
   const largest = dimensions.some((size) => size == null) ? null : Math.max(...dimensions as number[]);
-  let tier: number | 'quote' = largest == null ? 'quote' : largest <= 10 ? 10 : largest <= 30 ? 30 : largest <= 60 ? 60 : largest === 90 ? 200 : 'quote';
+  let tier: number | 'quote' = largest == null ? 'quote' : largest <= 10 ? 10 : largest <= 30 ? 30 : largest <= 60 ? 60 : largest === 90 ? (region.international ? 90 : 200) : 'quote';
   const totalQuantity = [...quantities.values()].reduce((sum, quantity) => sum + quantity, 0);
+  if (region.international && totalQuantity > 1) throw new Error('海外送料は1点発送分の料金です。複数作品は個別にお問い合わせください。');
   if (totalQuantity > 1 && tier !== 'quote') tier = tier === 10 ? 30 : tier === 30 ? 60 : 'quote';
   if (tier === 'quote') throw new Error('60cmを超える複数作品、または送料サイズを確認できない作品は個別見積もりです。');
-  if (tier >= 200 && Date.now() >= sagawaRateChangeAt) throw new Error('2027年1月1日以降の佐川運賃は改定後料金を確認して個別見積もりとなります。');
+  if (tier >= 200 && Date.now() >= sagawaRateChangeAt) throw new Error('2027年1月1日以降の国内90cm送料は改定後料金を確認して個別見積もりとなります。');
   const amount = region.rates[tier];
   if (amount == null) throw new Error('この地域の送料は個別見積もりです。');
-  const shippingLabel = tier === 10 ? '定形外郵便（150g以内想定）' : tier === 30 ? 'ヤマト運輸 80サイズ' : tier === 60 ? 'ヤマト運輸 140サイズ' : `佐川急便 ${tier}サイズ`;
-  return { regionId, regionLabel: region.label, tier, amount, shippingLabel };
+  const shippingLabel = region.international ? `${tier}cm` : tier === 10 ? '10cm' : tier === 30 ? '30cm' : tier === 60 ? '60cm' : '90cm';
+  return { regionId, regionLabel: region.label, tier, amount, shippingLabel, countries: region.countries };
 }
 
 Deno.serve(async (request) => {
@@ -161,7 +167,7 @@ Deno.serve(async (request) => {
     const shippingOptions = [{
       shipping_rate_data: {
         type: 'fixed_amount' as const,
-        display_name: `${shipping.shippingLabel}・${shipping.regionLabel}`,
+        display_name: `送料（${shipping.regionLabel}）`,
         fixed_amount: { amount: shipping.amount, currency: 'jpy' }
       }
     }];
@@ -170,7 +176,7 @@ Deno.serve(async (request) => {
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: lineItems,
-      shipping_address_collection: { allowed_countries: ['JP'] },
+      shipping_address_collection: { allowed_countries: shipping.countries || ['JP'] },
       shipping_options: shippingOptions,
       success_url: `${siteBaseUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteBaseUrl}/?checkout=cancelled`,

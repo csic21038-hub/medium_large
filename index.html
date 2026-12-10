@@ -319,6 +319,12 @@
           <option value="north_kyushu">北九州</option>
           <option value="south_kyushu">南九州</option>
           <option value="okinawa">沖縄</option>
+          <option disabled>— 海外 —</option>
+          <option value="intl_east_asia">台湾・韓国・中国</option>
+          <option value="intl_asia">香港・シンガポール・タイなど</option>
+          <option value="intl_europe_oceania">欧州・カナダ・豪州など</option>
+          <option value="intl_us">米国</option>
+          <option value="intl_latam_africa">中南米（メキシコ除く）・アフリカ</option>
         </select>
         <p id="cart-shipping-note" class="text-[11px] leading-relaxed text-neutral-500">送料を表示するには配送先地域を選択してください。梱包費は作品価格に含まれます。</p>
         <div class="flex items-center justify-between text-sm">
@@ -536,7 +542,12 @@
       hokkaido: { label: '北海道', 10: 390, 30: 1740, 60: 3250, 200: 5890 },
       north_kyushu: { label: '北九州', 10: 390, 30: 1740, 60: 3250, 200: 5360 },
       south_kyushu: { label: '南九州', 10: 390, 30: 1740, 60: 3250, 200: 5890 },
-      okinawa: { label: '沖縄本島', 10: 390, 30: 2070, 60: 4030, 200: 22660 }
+      okinawa: { label: '沖縄本島', 10: 390, 30: 2070, 60: 4030, 200: 22660 },
+      intl_east_asia: { label: '台湾・韓国・中国', international: true, countries: ['TW', 'KR', 'CN'], 10: 1450, 30: 2200, 60: 4400, 90: 6400 },
+      intl_asia: { label: '香港・シンガポール・タイなど', international: true, countries: ['HK', 'SG', 'TH', 'MY', 'ID', 'PH', 'VN', 'IN', 'BD', 'LK', 'NP', 'PK', 'MM', 'KH', 'LA', 'BN', 'MO', 'MV'], 10: 1900, 30: 3150, 60: 5750, 90: 8150 },
+      intl_europe_oceania: { label: '欧州・カナダ・豪州など', international: true, countries: ['AD', 'AT', 'AU', 'BE', 'BG', 'CA', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GB', 'GR', 'HR', 'HU', 'IE', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'MC', 'MT', 'NL', 'NO', 'NZ', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'SM', 'VA'], 10: 3150, 30: 4400, 60: 8800, 90: 13000 },
+      intl_us: { label: '米国', international: true, countries: ['US'], 10: 3900, 30: 5300, 60: 10300, 90: 20000 },
+      intl_latam_africa: { label: '中南米（メキシコ除く）・アフリカ', international: true, countries: ['AO', 'AR', 'BF', 'BI', 'BJ', 'BO', 'BW', 'CD', 'CF', 'CG', 'CI', 'CL', 'CM', 'CO', 'CR', 'CV', 'DJ', 'DO', 'DZ', 'EC', 'EG', 'ER', 'ET', 'GA', 'GH', 'GM', 'GN', 'GQ', 'GW', 'KE', 'KM', 'LR', 'LS', 'MA', 'MG', 'ML', 'MR', 'MU', 'MW', 'MZ', 'NA', 'NE', 'NG', 'NI', 'PA', 'PE', 'RW', 'SC', 'SD', 'SL', 'SN', 'SO', 'ST', 'SV', 'SZ', 'TD', 'TG', 'TN', 'TZ', 'UG', 'UY', 'ZA', 'ZM', 'ZW'], 10: 3600, 30: 5100, 60: 11100, 90: 17100 }
     };
     const SAGAWA_200_RATE_VALID_UNTIL = Date.parse('2027-01-01T00:00:00+09:00');
 
@@ -554,22 +565,27 @@
       if (!cart?.length) return { region, fee: 0, tier: null, needsQuote: false, note: '梱包費は作品価格に含まれます。送料は配送先地域と作品サイズから計算します。' };
       const sizes = cart.map(item => productShippingSizeCm(item.size));
       const largestSize = sizes.some(size => size == null) ? null : Math.max(...sizes);
-      let tier = largestSize == null ? 'quote' : largestSize <= 10 ? 10 : largestSize <= 30 ? 30 : largestSize <= 60 ? 60 : largestSize === 90 ? 200 : 'quote';
+      const selectedRegion = SHIPPING_RATES[region];
+      const international = Boolean(selectedRegion?.international);
+      let tier = largestSize == null ? 'quote' : largestSize <= 10 ? 10 : largestSize <= 30 ? 30 : largestSize <= 60 ? 60 : largestSize === 90 ? (international ? 90 : 200) : 'quote';
       const totalQty = cart.reduce((sum, item) => sum + Number(item.qty || 1), 0);
+      if (international && totalQty > 1) return { region, tier: 'quote', fee: null, needsQuote: true, note: '海外送料は1点発送分の料金です。複数作品は個別にお問い合わせください。' };
       if (totalQty > 1 && tier !== 'quote') tier = tier === 10 ? 30 : tier === 30 ? 60 : 'quote';
       if (tier === 'quote') return { region, tier, fee: null, needsQuote: true, note: '60cm作品を含むまとめ買い、または送料サイズを確定できない作品は個別見積もりです。お問い合わせください。' };
-      if (tier >= 200 && Date.now() >= SAGAWA_200_RATE_VALID_UNTIL) return { region, tier, fee: null, needsQuote: true, note: '佐川急便の運賃改定日（2027年1月1日）以降の発送分は、改定後料金を確認して個別にご案内します。' };
+      if (tier >= 200 && Date.now() >= SAGAWA_200_RATE_VALID_UNTIL) return { region, tier, fee: null, needsQuote: true, note: '2027年1月1日以降の発送分は、改定後料金を確認して個別にご案内します。' };
       if (!SHIPPING_RATES[region]) return { region: '', tier, fee: null, needsQuote: false, note: '送料を表示するには配送先地域を選択してください。梱包費は作品価格に含まれます。' };
       const fee = SHIPPING_RATES[region][tier];
       if (fee == null) return { region, tier, fee: null, needsQuote: true, note: 'この地域の送料は個別にお見積もりします。' };
-      const tierLabel = tier === 10 ? '定形外郵便（150g以内想定）' : tier === 30 ? 'ヤマト運輸 80サイズ' : tier === 60 ? 'ヤマト運輸 140サイズ' : `佐川急便 ${tier}サイズ`;
-      const addressNote = 'Stripeの配送先住所は、選択した地域と一致させてください。';
-      const note = tier >= 200
-        ? `梱包費¥2,000は作品価格に含まれます。送料は${tierLabel}を1箱分表示しています。梱包後の外寸3辺合計が${tier}cm以内であることを発送前に確認します。2027年1月1日以降発送分は改定後運賃を確認して個別にご案内します。${addressNote}`
+      const tierLabel = international ? `${tier}cm（重量上限の想定あり）` : tier === 10 ? '10cm（150g以内想定）' : tier === 30 ? '30cm' : tier === 60 ? '60cm' : '90cm（200サイズ）';
+      const addressNote = 'Stripeの配送先国は選択した地域に限定されます。';
+      const note = international
+        ? `海外送料は1点発送分です。梱包後重量は10cm 500g以内・30cm 1kg以内・60cm 3kg以内・90cm 5kg以内の想定です。輸入税・通関費用は別途です。${addressNote}`
+        : tier >= 200
+        ? `梱包費¥2,000は作品価格に含まれます。送料は1箱分です。梱包後の外寸3辺合計が200cm以内であることを発送前に確認します。2027年1月1日以降発送分は改定後運賃を確認して個別にご案内します。${addressNote}`
         : tier === 10
-        ? `梱包費込み。${tierLabel}の送料¥390です。100g以内は¥290、250g以内は¥450のため、発送前に総重量を確認します。${addressNote}`
-        : `梱包費は作品価格に含まれます。${tierLabel}の送料を1箱分表示しています。${addressNote}`;
-      return { region, regionLabel: SHIPPING_RATES[region].label, tier, fee, needsQuote: false, shippingLabel: tierLabel, note };
+        ? `梱包費込み。10cmは150g以内を想定した送料¥390です。100g以内は¥290、250g以内は¥450のため、発送前に総重量を確認します。${addressNote}`
+        : `梱包費は作品価格に含まれます。送料を1箱分表示しています。${addressNote}`;
+      return { region, regionLabel: selectedRegion.label, tier, fee, needsQuote: false, shippingLabel: international ? `${tier}cm` : tierLabel, countries: selectedRegion.countries, note };
     };
 
     shippingRegionEl.addEventListener('change', () => {
@@ -762,7 +778,7 @@
       },
       shipping: {
         title: 'SHIPPING POLICY',
-        body: '<p>90cm作品は、佐川急便200サイズの送料をカートに表示します。梱包費2,000円は作品価格に含み、送料は別途です。2027年1月1日以降の発送分は運賃改定後の料金を個別にご案内します。大型彫刻作品（1.8m）は配送・搬入方法と送料を個別にお見積りします。</p>'
+        body: '<p>国内90cm作品は送料を1箱分表示します。海外送料は地域・作品サイズ別の1点発送分です。海外の梱包後重量は10cm 500g以内、30cm 1kg以内、60cm 3kg以内、90cm 5kg以内の想定です。輸入税・通関費用は別途です。梱包費2,000円は国内90cm作品の価格に含みます。2027年1月1日以降の国内90cm作品は改定後送料を個別にご案内します。大型彫刻作品（1.8m）は配送・搬入方法と送料を個別にお見積りします。</p>'
       },
       contact: {
         title: 'CONTACT INFORMATION',
