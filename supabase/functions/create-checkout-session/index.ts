@@ -6,6 +6,41 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
+const shippingRates: Record<string, { label: string; rates: Record<number, number> }> = {
+  tokyo: { label: '東京都内', rates: { 10: 390, 30: 1090, 60: 2090 } },
+  kanto_south: { label: '関東の他県・南東北・信越・北陸・中部', rates: { 10: 390, 30: 1230, 60: 2630 } },
+  tohoku_kansai: { label: '北東北・関西', rates: { 10: 390, 30: 1350, 60: 2780 } },
+  chugoku_shikoku: { label: '中国・四国', rates: { 10: 390, 30: 1480, 60: 2930 } },
+  hokkaido_kyushu: { label: '北海道・九州', rates: { 10: 390, 30: 1740, 60: 3250 } },
+  okinawa: { label: '沖縄', rates: { 10: 390, 30: 2070, 60: 4030 } }
+};
+
+function shippingSizeCm(size: string | null): number | null {
+  const normalized = String(size || '')
+    .replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xFEE0))
+    .replace(/ｍｍ/gi, 'mm').replace(/ｃｍ/gi, 'cm').replace(/ｍ/gi, 'm').replace(/,/g, '');
+  const unit = normalized.match(/(mm|cm|m)\s*$/i)?.[1]?.toLowerCase() || 'cm';
+  const values = [...normalized.matchAll(/\d+(?:\.\d+)?/g)].map((match) => {
+    const value = Number(match[0]);
+    return unit === 'mm' ? value / 10 : unit === 'm' ? value * 100 : value;
+  });
+  return values.length ? Math.max(...values) : null;
+}
+
+function calculateShipping(products: Array<{ size: string | null }>, quantities: Map<string, number>, regionId: string) {
+  const region = shippingRates[regionId];
+  if (!region) throw new Error('配送先地域を選択してください。');
+  const dimensions = products.map((product) => shippingSizeCm(product.size));
+  const largest = dimensions.some((size) => size == null) ? null : Math.max(...dimensions as number[]);
+  let tier: number | 'quote' = largest == null ? 'quote' : largest <= 10 ? 10 : largest <= 30 ? 30 : largest <= 60 ? 60 : 'quote';
+  const totalQuantity = [...quantities.values()].reduce((sum, quantity) => sum + quantity, 0);
+  if (totalQuantity > 1 && tier !== 'quote') tier = tier === 10 ? 30 : tier === 30 ? 60 : 'quote';
+  if (tier === 'quote') throw new Error('90cm以上の作品、または60cm作品を含むまとめ買いは個別見積もりです。');
+  const amount = region.rates[tier];
+  const shippingLabel = tier === 10 ? '定形外郵便（150g以内想定）' : tier === 30 ? 'ヤマト運輸 80サイズ' : 'ヤマト運輸 140サイズ';
+  return { regionId, regionLabel: region.label, tier, amount, shippingLabel };
+}
+
 Deno.serve(async (request) => {
   const checkoutMode = Deno.env.get('CHECKOUT_MODE');
   const origin = request.headers.get('origin');
@@ -44,11 +79,10 @@ Deno.serve(async (request) => {
   if (!siteBaseUrl || origin !== allowedOrigin) return Response.json({ error: 'Origin is not configured' }, { status: 403, headers });
 
   const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-  const shippingRateId = Deno.env.get('STRIPE_SHIPPING_RATE_ID');
   const testKey = stripeKey?.startsWith('sk_test_') || stripeKey?.startsWith('rk_test_');
   const liveKey = stripeKey?.startsWith('sk_live_') || stripeKey?.startsWith('rk_live_');
   const keyMatchesMode = (checkoutMode === 'test' && testKey) || (checkoutMode === 'live' && liveKey);
-  if (!keyMatchesMode || (checkoutMode === 'live' && !shippingRateId) || Deno.env.get('CHECKOUT_ENABLED') !== 'true') {
+  if (!keyMatchesMode || Deno.env.get('CHECKOUT_ENABLED') !== 'true') {
     return Response.json({ error: 'Checkout is not configured for the selected mode.' }, { status: 503, headers });
   }
 
@@ -72,6 +106,7 @@ Deno.serve(async (request) => {
   try {
     const body = await request.json();
     const requested = Array.isArray(body.items) ? body.items : [];
+    const shippingRegionId = typeof body.shipping_region === 'string' ? body.shipping_region : '';
     if (requested.length < 1 || requested.length > 20) return Response.json({ error: 'Invalid cart.' }, { status: 400, headers });
 
     const quantities = new Map<string, number>();
@@ -88,10 +123,11 @@ Deno.serve(async (request) => {
       .select('id,title,price,size,material,status,is_published,checkout_enabled,shipping_mode')
       .in('id', [...quantities.keys()]);
     if (error || !products || products.length !== quantities.size) return Response.json({ error: 'A product is unavailable.' }, { status: 409, headers });
-    const unavailable = products.some((product) => !product.is_published || (checkoutMode !== 'test' && (!product.checkout_enabled || product.status !== 'available' || product.shipping_mode !== 'flat_rate')));
+    const unavailable = products.some((product) => !product.is_published || product.status !== 'available' || (checkoutMode !== 'test' && (!product.checkout_enabled || product.shipping_mode !== 'flat_rate')));
     if (unavailable) {
       return Response.json({ error: 'A cart item requires a separate shipping quote.' }, { status: 409, headers });
     }
+    const shipping = calculateShipping(products, quantities, shippingRegionId);
 
     const { data: stripeProducts } = await stripe.products.list({ active: true, limit: 100 });
     const catalogByStoreId = new Map<string, Stripe.Product>();
@@ -108,9 +144,13 @@ Deno.serve(async (request) => {
       if (!price) throw new Error(`商品「${product.title}」の価格がStripeの商品カタログと一致しません。`);
       return { price: price.id, quantity: quantities.get(product.id)! };
     }));
-    const shippingOptions = checkoutMode === 'test'
-      ? [{ shipping_rate_data: { type: 'fixed_amount' as const, display_name: 'テスト用送料（0円）', fixed_amount: { amount: 0, currency: 'jpy' } } }]
-      : [{ shipping_rate: shippingRateId! }];
+    const shippingOptions = [{
+      shipping_rate_data: {
+        type: 'fixed_amount' as const,
+        display_name: `${shipping.shippingLabel}・${shipping.regionLabel}`,
+        fixed_amount: { amount: shipping.amount, currency: 'jpy' }
+      }
+    }];
     const metadataItems = products.map((product) => ({ id: product.id, quantity: quantities.get(product.id), title: product.title, unit_amount: product.price }));
     const randomLetters = Array.from({ length: 8 }, () => String.fromCharCode(97 + crypto.getRandomValues(new Uint8Array(1))[0] % 26)).join('');
     const session = await stripe.checkout.sessions.create({
@@ -120,7 +160,12 @@ Deno.serve(async (request) => {
       shipping_options: shippingOptions,
       success_url: `${siteBaseUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteBaseUrl}/?checkout=cancelled`,
-      metadata: { items: JSON.stringify(metadataItems) },
+      metadata: {
+        items: JSON.stringify(metadataItems),
+        shipping_region: shipping.regionId,
+        shipping_tier_cm: String(shipping.tier),
+        shipping_amount: String(shipping.amount)
+      },
       integration_identifier: `medium_large_${randomLetters}`
     });
     return Response.json({ url: session.url }, { headers });

@@ -1067,7 +1067,7 @@
     await syncStripeCatalog(`「${title}」をサイトから削除しました。`);
   });
 
-  window.startStripeCheckout = async (cart) => {
+  window.startStripeCheckout = async (cart, shippingRegion) => {
     // The hosted storefront may start a test checkout, but the Edge Function
     // independently limits this origin to test mode and a test Stripe key.
     const localTestCheckout = ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -1077,8 +1077,13 @@
       showToast('このページからの決済は現在利用できません。');
       return;
     }
+    const shipping = window.getCartShippingQuote?.(cart, shippingRegion);
+    if (!shippingRegion || !shipping || shipping.needsQuote || shipping.fee == null) {
+      showToast(shipping?.needsQuote ? 'この作品の送料は個別見積もりです。お問い合わせください。' : '決済前に配送先地域を選択してください。');
+      return;
+    }
     const items = cart.map(({ id, qty }) => ({ id, quantity: qty }));
-    const { data, error } = await supabase.functions.invoke('create-checkout-session', { body: { items } });
+    const { data, error } = await supabase.functions.invoke('create-checkout-session', { body: { items, shipping_region: shippingRegion } });
     if (error || !data?.url) {
       console.error('Stripe Checkout could not start.', error || data);
       let detail = data?.error || '';
