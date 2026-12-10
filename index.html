@@ -818,6 +818,10 @@
 
     renderGrid();
     renderCart();
+    const checkoutResult = new URLSearchParams(window.location.search).get('checkout');
+    if (checkoutResult === 'success' || checkoutResult === 'cancelled') {
+      document.getElementById('cart-drawer').classList.remove('hidden');
+    }
   </script>
   <button id="editor-open" type="button" class="fixed bottom-4 left-4 z-40 bg-white border border-neutral-300 px-3 py-2 text-[10px] tracking-editorial uppercase shadow-sm hover:border-black">SITE EDITOR</button>
   <div id="editor-modal" class="hidden fixed inset-0 z-[60] bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="editor-title">
