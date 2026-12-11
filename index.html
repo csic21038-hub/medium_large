@@ -748,8 +748,11 @@
 
 
 
-    document.getElementById('modal-close-btn').addEventListener('click', () => {
-      document.getElementById('product-modal').classList.add('hidden');
+    const productModal = document.getElementById('product-modal');
+    const closeProductModal = () => productModal.classList.add('hidden');
+    document.getElementById('modal-close-btn').addEventListener('click', closeProductModal);
+    productModal.addEventListener('click', (event) => {
+      if (event.target === productModal) closeProductModal();
     });
 
     document.getElementById('modal-add-cart-btn').addEventListener('click', () => {
