@@ -8,6 +8,7 @@
   const loginButton = document.getElementById('editor-login');
   const signupButton = document.getElementById('editor-signup');
   const logoutButton = document.getElementById('editor-logout');
+  let shopImageDefaults = { width: 100, height: 330 };
   const defaultMenuItems = [
     { label: 'HOME', href: '#top' },
     { label: 'SHOP', href: '#sculpture' },
@@ -142,7 +143,7 @@
   async function loadProducts() {
     const { data, error } = await supabase
       .from('store_products')
-      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,image_url,sort_order,is_published,checkout_enabled,shipping_mode')
+      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,image_url,image_width,image_height,sort_order,is_published,checkout_enabled,shipping_mode')
       .eq('is_published', true)
       .order('sort_order');
 
@@ -347,6 +348,7 @@
     window.setShopMaterialFilters?.(cleanShopFilters(values.shop_filter_options));
     document.documentElement.style.setProperty('--shop-image-width', `${values.shop_image_width}%`);
     document.documentElement.style.setProperty('--shop-image-height', `${values.shop_image_height}px`);
+    shopImageDefaults = { width: Number(values.shop_image_width), height: Number(values.shop_image_height) };
     [1, 2].forEach((person) => {
       const photo = document.getElementById(`content-about_person_${person}_image`);
       if (!photo) return;
@@ -409,16 +411,6 @@
       <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
       <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
         ${group.page === 'shop' ? `<div class="sm:col-span-2 space-y-2">
-          <div class="grid sm:grid-cols-2 gap-3">
-            <label class="block text-xs text-neutral-500">作品画像の幅 <span data-shop-image-width-value>${escapeHtml(values.shop_image_width)}</span>%
-              <input type="range" name="shop_image_width" min="30" max="100" step="1" value="${escapeHtml(values.shop_image_width)}" data-shop-image-width class="mt-2 block w-full accent-black" />
-              <span class="mt-1 flex justify-between text-[10px] text-neutral-400"><span>狭く</span><span>広く</span></span>
-            </label>
-            <label class="block text-xs text-neutral-500">作品画像の高さ <span data-shop-image-height-value>${escapeHtml(values.shop_image_height)}</span>px
-              <input type="range" name="shop_image_height" min="160" max="800" step="10" value="${escapeHtml(values.shop_image_height)}" data-shop-image-height class="mt-2 block w-full accent-black" />
-              <span class="mt-1 flex justify-between text-[10px] text-neutral-400"><span>低く</span><span>高く</span></span>
-            </label>
-          </div>
           <p class="text-xs text-neutral-500">「ALL」の横に出る絞り込みボタンです。作品編集では、ボタン名を選ぶだけで商品を分類できます。</p>
           <div data-shop-filter-list class="space-y-2">${cleanShopFilters(values.shop_filter_options).map(shopFilterEditorRow).join('')}</div>
           <button type="button" data-add-shop-filter class="border border-neutral-300 px-3 py-2 text-xs">絞り込みボタンを追加</button>
@@ -473,6 +465,8 @@
   }
 
   function editorRow(product, isNew = false, index = 0, total = 0) {
+    const imageWidth = Number(product.image_width ?? shopImageDefaults.width);
+    const imageHeight = Number(product.image_height ?? shopImageDefaults.height);
     const fields = [
       ['title', '作品名', 'text'], ['price', '価格（円）', 'number'],
       ['size', 'サイズ', 'text'],
@@ -491,6 +485,16 @@
         </div>`}
       </div>
       ${fields.map(([name, label, type]) => `<label class="text-xs text-neutral-500">${label}<input name="${name}" type="${type}" ${type === 'number' ? 'min="0" step="1"' : ''} value="${escapeHtml(product[name])}" ${['title', 'price'].includes(name) ? 'required' : ''} class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>`).join('')}
+      <div class="sm:col-span-2 grid sm:grid-cols-2 gap-3 border border-neutral-100 p-3">
+        <label class="block text-xs text-neutral-500">この作品の画像幅 <span data-product-image-width-value>${imageWidth}</span>%
+          <input type="range" name="image_width" min="30" max="100" step="1" value="${imageWidth}" data-product-image-width class="mt-2 block w-full accent-black" />
+          <span class="mt-1 flex justify-between text-[10px] text-neutral-400"><span>狭く</span><span>広く</span></span>
+        </label>
+        <label class="block text-xs text-neutral-500">この作品の画像高さ <span data-product-image-height-value>${imageHeight}</span>px
+          <input type="range" name="image_height" min="160" max="800" step="10" value="${imageHeight}" data-product-image-height class="mt-2 block w-full accent-black" />
+          <span class="mt-1 flex justify-between text-[10px] text-neutral-400"><span>低く</span><span>高く</span></span>
+        </label>
+      </div>
       <input type="hidden" name="image_url" value="${escapeHtml(product.image_url || '')}" />
       <div class="sm:col-span-2">
         <p class="text-xs text-neutral-500 mb-1">作品画像</p>
@@ -531,7 +535,7 @@
     statusEl.textContent = `管理者としてログイン中: ${user.email || ''}`;
     const { data, error } = await supabase
       .from('store_products')
-      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,image_url,sort_order,is_published,checkout_enabled,shipping_mode')
+      .select('id,title,category,price,badge,status,material_group,size,material,keywords,description,image_url,image_width,image_height,sort_order,is_published,checkout_enabled,shipping_mode')
       .order('sort_order');
     if (error) {
       statusEl.textContent = `作品一覧を読み込めませんでした: ${error.message}`;
@@ -543,6 +547,8 @@
       return;
     }
     activeShopFilters = cleanShopFilters(cleanPageContent(settings?.page_content || {}).shop_filter_options);
+    const savedPageContent = cleanPageContent(settings?.page_content || {});
+    shopImageDefaults = { width: Number(savedPageContent.shop_image_width), height: Number(savedPageContent.shop_image_height) };
     const newProductForm = editorRow({
       title: '', price: '', size: '', material: '', category: 'SCULPTURE / 彫刻',
       description: '', status: 'preparing', is_published: true, material_group: activeShopFilters[0]?.id || ''
@@ -589,6 +595,18 @@
   }
 
   editorProducts.addEventListener('input', (event) => {
+    const productSlider = event.target.closest('[data-product-image-width], [data-product-image-height]');
+    if (productSlider) {
+      const isWidth = productSlider.matches('[data-product-image-width]');
+      const value = Math.max(isWidth ? 30 : 160, Math.min(isWidth ? 100 : 800, Number.parseInt(productSlider.value, 10) || (isWidth ? shopImageDefaults.width : shopImageDefaults.height)));
+      const output = productSlider.closest('label')?.querySelector(isWidth ? '[data-product-image-width-value]' : '[data-product-image-height-value]');
+      if (output) output.textContent = String(value);
+      const productId = productSlider.closest('.editor-product')?.dataset.productId;
+      const card = [...document.querySelectorAll('.product-card')].find((item) => item.dataset.productId === productId);
+      const imageWrap = card?.querySelector('.card-img-wrap');
+      if (imageWrap) imageWrap.style[isWidth ? 'width' : 'height'] = isWidth ? `${value}%` : `${value}px`;
+      return;
+    }
     const dimensionSlider = event.target.closest('[data-shop-image-width], [data-shop-image-height]');
     if (dimensionSlider) {
       const isWidth = dimensionSlider.matches('[data-shop-image-width]');
@@ -829,6 +847,8 @@
     }
     const patch = {
       title: values.title.trim(), price, size: values.size.trim(),
+      image_width: Math.max(30, Math.min(100, Number.parseInt(values.image_width, 10) || shopImageDefaults.width)),
+      image_height: Math.max(160, Math.min(800, Number.parseInt(values.image_height, 10) || shopImageDefaults.height)),
       material: values.material.trim(), category: values.category.trim(), description: values.description.trim(), status: values.status,
       material_group: values.material_group.trim().toLowerCase(), image_url: values.image_url.trim() || null,
       keywords: [values.title, values.size, values.material, values.category].join(' ').toLowerCase().split(/\s+/).filter(Boolean),
