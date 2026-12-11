@@ -23,6 +23,8 @@
     home_hero_alt: 'Medium large — Landscape',
     home_hero_height: '70',
     home_shop_heading: 'SHOP SCULPTURE',
+    shop_image_width: '100',
+    shop_image_height: '330',
     shop_filter_all: 'ALL',
     shop_filter_pla: 'PLA',
     shop_filter_concrete: 'CONCRETE',
@@ -225,6 +227,8 @@
       return [key, value.slice(0, ['home_hero_image_urls', 'shop_filter_options'].includes(key) ? 5000 : 1500)];
     }));
     values.home_hero_height = String(Math.max(35, Math.min(100, Number.parseInt(values.home_hero_height, 10) || 70)));
+    values.shop_image_width = String(Math.max(30, Math.min(100, Number.parseInt(values.shop_image_width, 10) || 100)));
+    values.shop_image_height = String(Math.max(160, Math.min(800, Number.parseInt(values.shop_image_height, 10) || 330)));
     if (typeof content?.shop_filter_options !== 'string') {
       values.shop_filter_options = JSON.stringify([
         { id: 'pla', label: content?.shop_filter_pla || defaultPageContent.shop_filter_pla },
@@ -341,6 +345,8 @@
       if (element) element.textContent = value;
     });
     window.setShopMaterialFilters?.(cleanShopFilters(values.shop_filter_options));
+    document.documentElement.style.setProperty('--shop-image-width', `${values.shop_image_width}%`);
+    document.documentElement.style.setProperty('--shop-image-height', `${values.shop_image_height}px`);
     [1, 2].forEach((person) => {
       const photo = document.getElementById(`content-about_person_${person}_image`);
       if (!photo) return;
@@ -403,6 +409,16 @@
       <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
       <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
         ${group.page === 'shop' ? `<div class="sm:col-span-2 space-y-2">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="block text-xs text-neutral-500">作品画像の幅 <span data-shop-image-width-value>${escapeHtml(values.shop_image_width)}</span>%
+              <input type="range" name="shop_image_width" min="30" max="100" step="1" value="${escapeHtml(values.shop_image_width)}" data-shop-image-width class="mt-2 block w-full accent-black" />
+              <span class="mt-1 flex justify-between text-[10px] text-neutral-400"><span>狭く</span><span>広く</span></span>
+            </label>
+            <label class="block text-xs text-neutral-500">作品画像の高さ <span data-shop-image-height-value>${escapeHtml(values.shop_image_height)}</span>px
+              <input type="range" name="shop_image_height" min="160" max="800" step="10" value="${escapeHtml(values.shop_image_height)}" data-shop-image-height class="mt-2 block w-full accent-black" />
+              <span class="mt-1 flex justify-between text-[10px] text-neutral-400"><span>低く</span><span>高く</span></span>
+            </label>
+          </div>
           <p class="text-xs text-neutral-500">「ALL」の横に出る絞り込みボタンです。作品編集では、ボタン名を選ぶだけで商品を分類できます。</p>
           <div data-shop-filter-list class="space-y-2">${cleanShopFilters(values.shop_filter_options).map(shopFilterEditorRow).join('')}</div>
           <button type="button" data-add-shop-filter class="border border-neutral-300 px-3 py-2 text-xs">絞り込みボタンを追加</button>
@@ -573,6 +589,15 @@
   }
 
   editorProducts.addEventListener('input', (event) => {
+    const dimensionSlider = event.target.closest('[data-shop-image-width], [data-shop-image-height]');
+    if (dimensionSlider) {
+      const isWidth = dimensionSlider.matches('[data-shop-image-width]');
+      const value = Math.max(isWidth ? 30 : 160, Math.min(isWidth ? 100 : 800, Number.parseInt(dimensionSlider.value, 10) || (isWidth ? 100 : 330)));
+      const output = dimensionSlider.closest('label')?.querySelector(isWidth ? '[data-shop-image-width-value]' : '[data-shop-image-height-value]');
+      if (output) output.textContent = String(value);
+      document.documentElement.style.setProperty(isWidth ? '--shop-image-width' : '--shop-image-height', isWidth ? `${value}%` : `${value}px`);
+      return;
+    }
     const slider = event.target.closest('[data-home-hero-height]');
     if (!slider) return;
     const height = Math.max(35, Math.min(100, Number.parseInt(slider.value, 10) || 70));
