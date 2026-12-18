@@ -199,8 +199,7 @@
     return items.slice(0, 20).map((item) => {
       const href = safeMenuHref(item?.href);
       const savedLabel = String(item?.label || '').trim().slice(0, 60);
-      const label = savedLabel.toUpperCase() === 'SCULPTURE' && href === '?page=shop' ? 'SHOP' : savedLabel;
-      return { label, href };
+      return { label: savedLabel, href };
     }).filter((item) => item.label && item.href);
   }
 
@@ -232,10 +231,6 @@
     values.home_hero_height = String(Math.max(35, Math.min(100, Number.parseInt(values.home_hero_height, 10) || 70)));
     values.shop_image_width = String(Math.max(30, Math.min(100, Number.parseInt(values.shop_image_width, 10) || 100)));
     values.shop_image_height = String(Math.max(160, Math.min(800, Number.parseInt(values.shop_image_height, 10) || 330)));
-    values.home_announcement_3 = values.home_announcement_3.replace(
-      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
-      (email) => email.toLowerCase()
-    );
     if (typeof content?.shop_filter_options !== 'string') {
       values.shop_filter_options = JSON.stringify([
         { id: 'pla', label: content?.shop_filter_pla || defaultPageContent.shop_filter_pla },
@@ -330,7 +325,7 @@
   function typographyEditor(content) {
     const settings = cleanTypography(content?.typography_settings);
     return `<section class="mb-6 border border-neutral-200 p-4">
-      <h3 class="text-xs uppercase tracking-editorial font-medium">文字の大きさ・字体</h3>
+      <h3 class="text-xs  tracking-editorial font-medium">文字の大きさ・字体</h3>
       <p class="my-2 text-xs text-neutral-500">全体の字体とサイズを変更できます。表示中のページの文字は個別にも編集できます。</p>
       <form data-typography-form class="grid sm:grid-cols-2 gap-3">
         <label class="text-xs text-neutral-500">サイト全体の字体<select name="font" class="mt-1 w-full border px-2 py-2 text-sm">${fontOptions(settings.font)}</select></label>
@@ -414,7 +409,7 @@
       const entry = document.createElement('div');
       entry.className = 'grid grid-cols-[7rem_1fr] gap-4';
       const date = document.createElement('h4');
-      date.className = 'text-xs uppercase tracking-editorial font-medium';
+      date.className = 'text-xs  tracking-editorial font-medium';
       const [year, month] = row.month.split('-');
       date.textContent = year + '.' + month;
       const description = document.createElement('p');
@@ -597,11 +592,11 @@
   function pageContentEditor(content = defaultPageContent, page = 'home') {
     const values = cleanPageContent(content);
     return pageContentGroups.filter((group) => group.page === page).map((group) => `<section class="mb-6 border border-neutral-200 p-4" aria-label="${escapeHtml(group.title)}">
-      <h3 class="text-xs uppercase tracking-editorial font-medium">${escapeHtml(group.title)}</h3>
+      <h3 class="text-xs  tracking-editorial font-medium">${escapeHtml(group.title)}</h3>
       <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
       <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
         ${group.page === 'about' ? `<div class="sm:col-span-2 space-y-2">
-          <h4 class="text-xs uppercase tracking-editorial font-medium">EXHIBITION</h4>
+          <h4 class="text-xs  tracking-editorial font-medium">EXHIBITION</h4>
           <div data-exhibition-list class="space-y-2">${cleanExhibitions(values.about_exhibitions).map(exhibitionEditorRow).join('')}</div>
           <button type="button" data-add-exhibition class="border border-neutral-300 px-3 py-2 text-xs">展示を追加</button>
         </div>` : ''}
@@ -670,7 +665,7 @@
     ];
     return `<form class="editor-product grid sm:grid-cols-2 gap-2 border border-neutral-200 p-3" ${isNew ? 'data-new-product="true"' : `data-product-id="${escapeHtml(product.id)}"`}>
       <div class="sm:col-span-2 flex items-center justify-between gap-3">
-        <p class="text-[10px] uppercase tracking-editorial text-neutral-400">${isNew ? '新しい作品' : escapeHtml(product.id)}</p>
+        <p class="text-[10px]  tracking-editorial text-neutral-400">${isNew ? '新しい作品' : escapeHtml(product.id)}</p>
         ${isNew ? '' : `<div class="flex items-center gap-3">
           <div class="flex items-center gap-1">
             <button type="button" data-move-product="up" aria-label="作品を上へ移動" ${index === 0 ? 'disabled' : ''} class="border border-neutral-300 px-2 py-1 text-xs disabled:opacity-30">↑ 上へ</button>
@@ -704,7 +699,7 @@
       ${materialGroupSelect(product)}
       <label class="text-xs text-neutral-500 flex items-center gap-2 pt-5"><input name="is_published" type="checkbox" ${product.is_published ? 'checked' : ''} />サイトに表示</label>
       <div class="sm:col-span-2 grid grid-cols-[1fr_auto] gap-2">
-        <button class="bg-black text-white px-4 py-2 text-xs uppercase tracking-editorial">${isNew ? '作品を追加' : '保存'}</button>
+        <button class="bg-black text-white px-4 py-2 text-xs  tracking-editorial">${isNew ? '作品を追加' : '保存'}</button>
         ${isNew ? '' : '<button type="button" data-delete-product class="border border-red-300 text-red-700 px-4 py-2 text-xs hover:bg-red-50">削除</button>'}
       </div>
     </form>`;
@@ -752,7 +747,7 @@
     editorProducts.innerHTML = `${typographyEditor(settings?.page_content || {})}
       ${pageContentEditor(settings?.page_content || {}, activePage)}
       <section class="mb-8 border border-neutral-200 p-4" aria-label="サイトメニューの編集">
-        <h3 class="text-xs uppercase tracking-editorial font-medium">三本線メニューを編集</h3>
+        <h3 class="text-xs  tracking-editorial font-medium">三本線メニューを編集</h3>
         <p class="my-2 text-xs text-neutral-500">表示名とリンク先を変更できます。ページへのリンクは ?page=home / shop / about / contact の形式で入力してください。</p>
         <form data-menu-settings class="space-y-2">${menuItems.map((item) => menuEditorRow(item)).join('')}
           <div class="flex flex-wrap gap-2 pt-2">
@@ -761,10 +756,10 @@
           </div>
         </form>
       </section>
-      <h3 class="text-xs uppercase tracking-editorial font-medium">新しい作品を登録</h3>
+      <h3 class="text-xs  tracking-editorial font-medium">新しい作品を登録</h3>
       <p class="text-xs text-neutral-500">タイトルと価格は必須です。説明は入力すると商品一覧と詳細画面に表示されます。</p>
       ${newProductForm}<div class="pt-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-xs uppercase tracking-editorial font-medium">登録済みの作品</h3>
+        <h3 class="text-xs  tracking-editorial font-medium">登録済みの作品</h3>
         <div class="flex items-center gap-2">
           <button type="button" data-sync-stripe-catalog class="border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40">Stripeテストカタログへ同期</button>
           <label class="flex items-center gap-2 text-xs text-neutral-600"><input type="checkbox" data-select-all-products />すべて選択</label>
