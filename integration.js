@@ -24,7 +24,7 @@
     home_hero_image_urls: '[]',
     home_hero_alt: 'Medium large — Landscape',
     home_hero_height: '70',
-    home_shop_heading: 'SHOP SCULPTURE',
+    home_shop_heading: 'SHOP',
     shop_image_width: '100',
     shop_image_height: '330',
     shop_filter_all: 'ALL',
@@ -73,7 +73,7 @@
       ]
     },
     {
-      page: 'shop', title: 'SHOP SCULPTURE の編集', description: '見出しと絞り込みボタンを変更できます。作品名・価格・説明・画像は「登録済みの作品」で編集します。',
+      page: 'shop', title: 'SHOP の編集', description: '見出しと絞り込みボタンを変更できます。作品名・価格・説明・画像は「登録済みの作品」で編集します。',
       fields: [
         ['home_shop_heading', 'ページの見出し'], ['shop_filter_all', 'すべて表示ボタン'],
         ['shop_empty_message', '該当作品がないときの文章', 'textarea']
@@ -526,7 +526,8 @@
     Object.entries(values).forEach(([key, value]) => {
       if (['home_hero_image_url', 'home_hero_image_urls', 'contact_instagram_url'].includes(key) || key.endsWith('_image_url')) return;
       const element = document.getElementById(`content-${key}`);
-      if (element) element.textContent = value;
+      if (element) element.textContent = /^about_person_[12]_bio$/.test(key)
+        ? value.trim().split('\n').map((line) => line.trimStart()).join('\n') : value;
     });
     window.setShopMaterialFilters?.(cleanShopFilters(values.shop_filter_options));
     document.documentElement.style.setProperty('--shop-image-width', `${values.shop_image_width}%`);

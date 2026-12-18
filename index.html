@@ -178,7 +178,7 @@
     <section id="sculpture" data-page-section="shop" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 border-t border-neutral-200">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <h2 class="text-xs uppercase tracking-editorial font-medium">
-          <span id="content-home_shop_heading">SHOP SCULPTURE</span>
+          <span id="content-home_shop_heading">SHOP</span>
         </h2>
         <div id="shop-filter-buttons" class="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-editorial">
           <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 bg-[#111111] text-white"><span id="content-shop_filter_all">ALL</span></button>
@@ -213,15 +213,15 @@
         <div class="w-full">
           <h3 class="text-xs uppercase tracking-editorial font-medium mb-6">UNIT MEMBERS</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-12 text-sm">
-          <div class="space-y-3">
-            <img id="content-about_person_1_image" alt="プロフィール 1" class="hidden aspect-[16/9] w-full object-cover object-center" />
-            <h4 id="content-about_person_1_name" class="text-xs uppercase tracking-editorial font-medium">プロフィール 1</h4>
-            <p id="content-about_person_1_bio" class="text-neutral-700 leading-relaxed whitespace-pre-line"></p>
+          <div class="grid gap-y-3 text-left sm:row-span-3 sm:grid-rows-subgrid">
+            <img id="content-about_person_1_image" alt="プロフィール 1" class="hidden row-start-1 aspect-[16/9] w-full object-cover object-center" />
+            <h4 id="content-about_person_1_name" class="row-start-2 text-left text-xs uppercase tracking-editorial font-medium">プロフィール 1</h4>
+            <p id="content-about_person_1_bio" class="row-start-3 text-left text-neutral-700 leading-relaxed whitespace-pre-line"></p>
           </div>
-          <div class="space-y-3">
-            <img id="content-about_person_2_image" alt="プロフィール 2" class="hidden aspect-[16/9] w-full object-cover object-center" />
-            <h4 id="content-about_person_2_name" class="text-xs uppercase tracking-editorial font-medium">プロフィール 2</h4>
-            <p id="content-about_person_2_bio" class="text-neutral-700 leading-relaxed whitespace-pre-line"></p>
+          <div class="grid gap-y-3 text-left sm:row-span-3 sm:grid-rows-subgrid">
+            <img id="content-about_person_2_image" alt="プロフィール 2" class="hidden row-start-1 aspect-[16/9] w-full object-cover object-center" />
+            <h4 id="content-about_person_2_name" class="row-start-2 text-left text-xs uppercase tracking-editorial font-medium">プロフィール 2</h4>
+            <p id="content-about_person_2_bio" class="row-start-3 text-left text-neutral-700 leading-relaxed whitespace-pre-line"></p>
           </div>
           </div>
         </div>
@@ -718,7 +718,7 @@
       modal.classList.remove('hidden');
     }
 
-    const pageLabels = { home: 'Home', shop: 'Shop Sculpture', about: 'About', contact: 'Get in Touch' };
+    const pageLabels = { home: 'Home', shop: 'Shop', about: 'About', contact: 'Get in Touch' };
     const requestedPage = new URLSearchParams(window.location.search).get('page');
     const activePage = Object.hasOwn(pageLabels, requestedPage) ? requestedPage : 'home';
     document.querySelectorAll('[data-page-section]').forEach(section => {
@@ -909,6 +909,6 @@
       <button id="editor-logout" type="button" class="hidden border border-neutral-300 px-4 py-2 text-xs uppercase tracking-editorial">ログアウト</button>
     </section>
   </div>
-  <script src="./integration.js?v=20261218-exhibition-inline"></script>
+  <script src="./integration.js?v=20261218-shop-heading"></script>
 </body>
 </html>
