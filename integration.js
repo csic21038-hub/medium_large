@@ -408,8 +408,9 @@
     list.replaceChildren();
     cleanExhibitions(value).forEach((row) => {
       const entry = document.createElement('div');
-      entry.className = 'grid grid-cols-[7rem_1fr] gap-4 border-b border-neutral-200 pb-3';
-      const date = document.createElement('span');
+      entry.className = 'space-y-3';
+      const date = document.createElement('h4');
+      date.className = 'text-xs uppercase tracking-editorial font-medium';
       const [year, month] = row.month.split('-');
       date.textContent = year + '年' + Number(month) + '月';
       const description = document.createElement('p');
