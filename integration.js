@@ -232,6 +232,10 @@
     values.home_hero_height = String(Math.max(35, Math.min(100, Number.parseInt(values.home_hero_height, 10) || 70)));
     values.shop_image_width = String(Math.max(30, Math.min(100, Number.parseInt(values.shop_image_width, 10) || 100)));
     values.shop_image_height = String(Math.max(160, Math.min(800, Number.parseInt(values.shop_image_height, 10) || 330)));
+    values.home_announcement_3 = values.home_announcement_3.replace(
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
+      (email) => email.toLowerCase()
+    );
     if (typeof content?.shop_filter_options !== 'string') {
       values.shop_filter_options = JSON.stringify([
         { id: 'pla', label: content?.shop_filter_pla || defaultPageContent.shop_filter_pla },
