@@ -13,6 +13,14 @@ async function sendOrderNotification(session: Stripe.Checkout.Session, items: un
     const product = item as { title?: unknown; quantity?: unknown };
     return `${String(product.title || '作品')} × ${Number(product.quantity) || 1}`;
   }).filter(Boolean);
+  const shipping = session.collected_information?.shipping_details || session.shipping_details;
+  const address = shipping?.address;
+  const addressText = address
+    ? [address.postal_code, address.state, address.city, address.line1, address.line2, address.country].filter(Boolean).join(' ')
+    : '';
+  const customerName = shipping?.name || session.customer_details?.name || '未取得';
+  const customerEmail = session.customer_details?.email || session.customer_email || '未取得';
+  const customerPhone = session.customer_details?.phone || '未取得';
   const transport = nodemailer.createTransport({
     host: 'smtp.gmail.com', port: 465, secure: true,
     auth: { user: notificationRecipient, pass: appPassword.replace(/\s/g, '') },
@@ -24,6 +32,11 @@ async function sendOrderNotification(session: Stripe.Checkout.Session, items: un
       subject: `${isTest ? '[テスト] ' : ''}Medium large 購入通知`,
       text: [
         isTest ? 'テスト決済が完了しました。' : '購入が完了しました。',
+        '', 'お客様情報',
+        `氏名 ${customerName}`,
+        `メール ${customerEmail}`,
+        `配送先 ${addressText || '未取得'}`,
+        `電話番号 ${customerPhone}`,
         '', '購入作品', ...lines, '',
         `合計 ${session.amount_total == null ? '未確定' : `¥${session.amount_total.toLocaleString('ja-JP')}`}`,
         `注文番号 ${session.id}`
