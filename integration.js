@@ -408,7 +408,7 @@
     list.replaceChildren();
     cleanExhibitions(value).forEach((row) => {
       const entry = document.createElement('div');
-      entry.className = 'space-y-3';
+      entry.className = 'grid grid-cols-[7rem_1fr] gap-4';
       const date = document.createElement('h4');
       date.className = 'text-xs uppercase tracking-editorial font-medium';
       const [year, month] = row.month.split('-');
