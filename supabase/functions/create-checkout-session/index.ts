@@ -38,6 +38,11 @@ function shippingSizeCm(size: string | null): number | null {
   return values.length ? Math.max(...values) : null;
 }
 
+function productQuantityLimit(product: { id: string; title: string; size: string | null }): number {
+  const isEsque = /esque/i.test(`${product.title} ${product.id}`);
+  return isEsque && (shippingSizeCm(product.size) ?? 0) >= 30 ? 5 : 10;
+}
+
 function calculateShipping(products: Array<{ size: string | null }>, quantities: Map<string, number>, regionId: string) {
   const region = shippingRates[regionId];
   if (!region) throw new Error('配送先地域を選択してください。');
@@ -143,6 +148,9 @@ Deno.serve(async (request) => {
       .select('id,title,price,size,material,status,is_published,checkout_enabled,shipping_mode')
       .in('id', [...quantities.keys()]);
     if (error || !products || products.length !== quantities.size) return Response.json({ error: 'A product is unavailable.' }, { status: 409, headers });
+    if (products.some((product) => (quantities.get(product.id) || 0) > productQuantityLimit(product))) {
+      return Response.json({ error: '作品ごとの購入上限を超えています。' }, { status: 400, headers });
+    }
     const unavailable = products.some((product) => !product.is_published || product.status !== 'available' || (checkoutMode !== 'test' && (!product.checkout_enabled || product.shipping_mode !== 'flat_rate')));
     if (unavailable) {
       return Response.json({ error: 'A cart item requires a separate shipping quote.' }, { status: 409, headers });
