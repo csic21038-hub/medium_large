@@ -5,9 +5,47 @@ import nodemailer from 'npm:nodemailer@10.6.7';
 const corsHeaders = { 'Access-Control-Allow-Origin': 'null' };
 const notificationRecipient = 'medium.large0407@gmail.com';
 
-async function sendOrderNotification(session: Stripe.Checkout.Session, items: unknown[], isTest: boolean) {
+function createMailTransport() {
   const appPassword = Deno.env.get('GMAIL_APP_PASSWORD');
   if (!appPassword) throw new Error('Gmail notification is not configured.');
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com', port: 465, secure: true,
+    auth: { user: notificationRecipient, pass: appPassword.replace(/\s/g, '') },
+    connectionTimeout: 20000, socketTimeout: 20000
+  });
+}
+
+async function sendCustomerConfirmation(session: Stripe.Checkout.Session, items: unknown[], isTest: boolean) {
+  const email = session.customer_details?.email || session.customer_email;
+  if (!email) throw new Error('Customer email is missing.');
+  const name = session.collected_information?.shipping_details?.name || session.shipping_details?.name || session.customer_details?.name;
+  const lines = items.map((item) => {
+    if (!item || typeof item !== 'object') return '';
+    const product = item as { title?: unknown; quantity?: unknown };
+    return `${String(product.title || '作品')} × ${Number(product.quantity) || 1}`;
+  }).filter(Boolean);
+  const formatYen = (value: number | null | undefined) => value == null ? '未確定' : `¥${value.toLocaleString('ja-JP')}`;
+  const transport = createMailTransport();
+  try {
+    await transport.sendMail({
+      from: `Medium large <${notificationRecipient}>`, to: email,
+      subject: `${isTest ? '[テスト] ' : ''}Medium large ご購入確認`,
+      text: [
+        name ? `${name} 様` : 'ご購入者様', '',
+        isTest ? 'テスト決済が完了しました。' : 'Medium large の作品をご購入いただき、ありがとうございます。',
+        '', 'ご注文内容', ...lines,
+        `送料 ${formatYen(session.metadata?.shipping_amount != null ? Number(session.metadata.shipping_amount) : null)}`,
+        `お支払い合計 ${formatYen(session.amount_total)}`,
+        `注文番号 ${session.id}`, '',
+        `お問い合わせ先 ${notificationRecipient}`, 'Medium large'
+      ].join('\n')
+    });
+  } finally {
+    transport.close();
+  }
+}
+
+async function sendOrderNotification(session: Stripe.Checkout.Session, items: unknown[], isTest: boolean) {
   const lines = items.map((item) => {
     if (!item || typeof item !== 'object') return '';
     const product = item as { title?: unknown; quantity?: unknown };
@@ -21,11 +59,7 @@ async function sendOrderNotification(session: Stripe.Checkout.Session, items: un
   const customerName = shipping?.name || session.customer_details?.name || '未取得';
   const customerEmail = session.customer_details?.email || session.customer_email || '未取得';
   const customerPhone = session.customer_details?.phone || '未取得';
-  const transport = nodemailer.createTransport({
-    host: 'smtp.gmail.com', port: 465, secure: true,
-    auth: { user: notificationRecipient, pass: appPassword.replace(/\s/g, '') },
-    connectionTimeout: 20000, socketTimeout: 20000
-  });
+  const transport = createMailTransport();
   try {
     await transport.sendMail({
       from: notificationRecipient, to: notificationRecipient,
@@ -94,7 +128,7 @@ Deno.serve(async (request) => {
       updated_at: new Date().toISOString()
     };
     const { data: order, error } = await supabase.from('store_orders')
-      .upsert(payload, { onConflict: 'stripe_session_id' }).select('notification_sent_at').single();
+      .upsert(payload, { onConflict: 'stripe_session_id' }).select('notification_sent_at,customer_confirmation_sent_at').single();
     if (error) {
       console.error('Could not save order.', error.message);
       return new Response('Could not save order.', { status: 500, headers: corsHeaders });
@@ -118,6 +152,28 @@ Deno.serve(async (request) => {
           .eq('stripe_session_id', session.id).eq('notification_claimed_at', claimedAt);
         console.error('Order notification failed.', notificationError instanceof Error ? notificationError.message : 'unknown error');
         return new Response('Order notification failed; retry required.', { status: 503, headers: corsHeaders });
+      }
+    }
+    if (paid && !order.customer_confirmation_sent_at) {
+      const claimedAt = new Date().toISOString();
+      const staleAt = new Date(Date.now() - 300000).toISOString();
+      const { data: claim, error: claimError } = await supabase.from('store_orders')
+        .update({ customer_confirmation_claimed_at: claimedAt }).eq('stripe_session_id', session.id)
+        .is('customer_confirmation_sent_at', null)
+        .or(`customer_confirmation_claimed_at.is.null,customer_confirmation_claimed_at.lt.${staleAt}`)
+        .select('stripe_session_id').maybeSingle();
+      if (claimError || !claim) return new Response('Customer confirmation pending; retry required.', { status: 503, headers: corsHeaders });
+      try {
+        await sendCustomerConfirmation(session, items, checkoutMode === 'test');
+        const { error: confirmationError } = await supabase.from('store_orders')
+          .update({ customer_confirmation_sent_at: new Date().toISOString(), customer_confirmation_claimed_at: null })
+          .eq('stripe_session_id', session.id);
+        if (confirmationError) throw new Error('Could not record customer confirmation.');
+      } catch (confirmationError) {
+        await supabase.from('store_orders').update({ customer_confirmation_claimed_at: null })
+          .eq('stripe_session_id', session.id).eq('customer_confirmation_claimed_at', claimedAt);
+        console.error('Customer confirmation failed.', confirmationError instanceof Error ? confirmationError.message : 'unknown error');
+        return new Response('Customer confirmation failed; retry required.', { status: 503, headers: corsHeaders });
       }
     }
   }
