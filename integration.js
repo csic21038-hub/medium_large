@@ -17,9 +17,9 @@
   ];
   const defaultPageContent = {
     typography_settings: '{}',
-    home_announcement_1: 'MEDIUM LARGE — SCULPTURE & OBJECTS',
+    home_announcement_1: 'medium large-sculpture&products',
     home_announcement_2: '《ESQUE》 XL (1.8M) AVAILABLE',
-    home_announcement_3: 'INQUIRIES: MEDIUM.LARGE0407@GMAIL.COM',
+    home_announcement_3: 'INQUIRIES: medium.large0407@gmail.com',
     home_hero_image_url: '',
     home_hero_image_urls: '[]',
     home_hero_alt: 'Medium large — Landscape',
