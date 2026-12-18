@@ -40,7 +40,7 @@ function shippingSizeCm(size: string | null): number | null {
 
 function productQuantityLimit(product: { id: string; title: string; size: string | null }): number {
   const isEsque = /esque/i.test(`${product.title} ${product.id}`);
-  return isEsque && (shippingSizeCm(product.size) ?? 0) > 30 ? 5 : Infinity;
+  return isEsque && (shippingSizeCm(product.size) ?? 0) >= 30 ? 5 : Infinity;
 }
 
 function calculateShipping(products: Array<{ size: string | null }>, quantities: Map<string, number>, regionId: string) {
