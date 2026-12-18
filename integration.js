@@ -34,6 +34,7 @@
     shop_empty_message: '該当する作品が見つかりませんでした。',
     about_heading: 'ABOUT MEDIUM LARGE',
     about_body: '建築・空間に留まらず、曖昧さや既存の価値観の揺らぎを求め、創作を続けている。',
+    about_exhibitions: '[]',
     about_work_label: 'MAIN WORK',
     about_work_title: '彫刻 / Sculpture《esque》XL',
     about_work_detail: '高さ 1.8m ・ ¥250,000',
@@ -226,7 +227,7 @@
   function cleanPageContent(content) {
     const values = Object.fromEntries(Object.entries(defaultPageContent).map(([key, fallback]) => {
       const value = typeof content?.[key] === 'string' ? content[key] : fallback;
-      return [key, value.slice(0, key === 'typography_settings' ? 30000 : ['home_hero_image_urls', 'shop_filter_options'].includes(key) ? 5000 : 1500)];
+      return [key, value.slice(0, ['typography_settings', 'about_exhibitions'].includes(key) ? 30000 : ['home_hero_image_urls', 'shop_filter_options'].includes(key) ? 5000 : 1500)];
     }));
     values.home_hero_height = String(Math.max(35, Math.min(100, Number.parseInt(values.home_hero_height, 10) || 70)));
     values.shop_image_width = String(Math.max(30, Math.min(100, Number.parseInt(values.shop_image_width, 10) || 100)));
@@ -383,6 +384,42 @@
     });
   }
 
+  function cleanExhibitions(value) {
+    let rows;
+    try { rows = typeof value === 'string' ? JSON.parse(value) : value; } catch { rows = []; }
+    if (!Array.isArray(rows)) return [];
+    return rows.slice(0, 30).map((row) => ({
+      month: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(row?.month || '')) ? String(row.month) : '',
+      content: String(row?.content || '').trim().slice(0, 800)
+    })).filter((row) => row.month && row.content);
+  }
+
+  function exhibitionEditorRow(row = { month: '', content: '' }) {
+    return `<div data-exhibition-row class="grid gap-2 border border-neutral-200 p-3">
+      <label class="text-xs text-neutral-500">年月<input data-exhibition-month type="month" required value="${escapeHtml(row.month)}" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900" /></label>
+      <label class="text-xs text-neutral-500">展示内容<textarea data-exhibition-content required maxlength="800" rows="3" class="mt-1 w-full border border-neutral-300 px-2 py-2 text-sm text-neutral-900">${escapeHtml(row.content)}</textarea></label>
+      <button type="button" data-remove-exhibition class="justify-self-start border border-neutral-300 px-3 py-2 text-xs">この展示を削除</button>
+    </div>`;
+  }
+
+  function renderExhibitions(value) {
+    const list = document.getElementById('exhibition-list');
+    if (!list) return;
+    list.replaceChildren();
+    cleanExhibitions(value).forEach((row) => {
+      const entry = document.createElement('div');
+      entry.className = 'grid grid-cols-[7rem_1fr] gap-4 border-b border-neutral-200 pb-3';
+      const date = document.createElement('span');
+      const [year, month] = row.month.split('-');
+      date.textContent = year + '年' + Number(month) + '月';
+      const description = document.createElement('p');
+      description.className = 'whitespace-pre-line text-neutral-700';
+      description.textContent = row.content;
+      entry.append(date, description);
+      list.append(entry);
+    });
+  }
+
   function cleanShopFilters(value) {
     let parsed;
     try { parsed = JSON.parse(value || '[]'); } catch { parsed = []; }
@@ -483,6 +520,7 @@
 
   function applyPageContent(content) {
     const values = cleanPageContent(content);
+    renderExhibitions(values.about_exhibitions);
     activeShopFilters = cleanShopFilters(values.shop_filter_options);
     Object.entries(values).forEach(([key, value]) => {
       if (['home_hero_image_url', 'home_hero_image_urls', 'contact_instagram_url'].includes(key) || key.endsWith('_image_url')) return;
@@ -556,6 +594,11 @@
       <h3 class="text-xs uppercase tracking-editorial font-medium">${escapeHtml(group.title)}</h3>
       <p class="my-2 text-xs text-neutral-500">${escapeHtml(group.description)}</p>
       <form data-page-content data-page-key="${group.page}" class="grid sm:grid-cols-2 gap-2">
+        ${group.page === 'about' ? `<div class="sm:col-span-2 space-y-2">
+          <h4 class="text-xs uppercase tracking-editorial font-medium">EXHIBITION</h4>
+          <div data-exhibition-list class="space-y-2">${cleanExhibitions(values.about_exhibitions).map(exhibitionEditorRow).join('')}</div>
+          <button type="button" data-add-exhibition class="border border-neutral-300 px-3 py-2 text-xs">展示を追加</button>
+        </div>` : ''}
         ${group.page === 'shop' ? `<div class="sm:col-span-2 space-y-2">
           <p class="text-xs text-neutral-500">「ALL」の横に出る絞り込みボタンです。作品編集では、ボタン名を選ぶだけで商品を分類できます。</p>
           <div data-shop-filter-list class="space-y-2">${cleanShopFilters(values.shop_filter_options).map(shopFilterEditorRow).join('')}</div>
@@ -1064,6 +1107,19 @@
     if (contentForm) {
       event.preventDefault();
       const changes = Object.fromEntries(new FormData(contentForm).entries());
+      if (contentForm.dataset.pageKey === 'about') {
+        const rows = [...contentForm.querySelectorAll('[data-exhibition-row]')].map((row) => ({
+          month: row.querySelector('[data-exhibition-month]').value,
+          content: row.querySelector('[data-exhibition-content]').value.trim()
+        }));
+        const exhibitions = cleanExhibitions(rows);
+        const serialized = JSON.stringify(exhibitions);
+        if (exhibitions.length !== rows.length || serialized.length > 30000) {
+          statusEl.textContent = '展示の年月と内容を確認してください。保存できる文章量を超えている場合は短くしてください。';
+          return;
+        }
+        changes.about_exhibitions = serialized;
+      }
       if (contentForm.dataset.pageKey === 'shop') {
         const rows = [...contentForm.querySelectorAll('[data-shop-filter-row]')];
         const filters = rows.map((row) => ({
@@ -1129,6 +1185,22 @@
   });
 
   editorProducts.addEventListener('click', async (event) => {
+    const addExhibition = event.target.closest('[data-add-exhibition]');
+    if (addExhibition) {
+      const list = addExhibition.parentElement.querySelector('[data-exhibition-list]');
+      if (list.querySelectorAll('[data-exhibition-row]').length >= 30) {
+        statusEl.textContent = '展示は最大30件まで登録できます。';
+        return;
+      }
+      list.insertAdjacentHTML('beforeend', exhibitionEditorRow());
+      list.lastElementChild.querySelector('[data-exhibition-month]').focus();
+      return;
+    }
+    const removeExhibition = event.target.closest('[data-remove-exhibition]');
+    if (removeExhibition) {
+      removeExhibition.closest('[data-exhibition-row]').remove();
+      return;
+    }
     const addShopFilterButton = event.target.closest('[data-add-shop-filter]');
     if (addShopFilterButton) {
       const form = addShopFilterButton.closest('[data-page-content]');
