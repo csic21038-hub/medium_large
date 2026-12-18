@@ -18,26 +18,38 @@ function createMailTransport() {
 async function sendCustomerConfirmation(session: Stripe.Checkout.Session, items: unknown[], isTest: boolean) {
   const email = session.customer_details?.email || session.customer_email;
   if (!email) throw new Error('Customer email is missing.');
-  const name = session.collected_information?.shipping_details?.name || session.shipping_details?.name || session.customer_details?.name;
+  const name = session.customer_details?.name || session.collected_information?.shipping_details?.name || session.shipping_details?.name;
   const lines = items.map((item) => {
     if (!item || typeof item !== 'object') return '';
-    const product = item as { title?: unknown; quantity?: unknown };
-    return `${String(product.title || '作品')} × ${Number(product.quantity) || 1}`;
+    const product = item as { title?: unknown; quantity?: unknown; unit_amount?: unknown };
+    const quantity = Number(product.quantity) || 1;
+    const unitAmount = product.unit_amount == null ? null : Number(product.unit_amount);
+    const price = unitAmount != null && Number.isFinite(unitAmount)
+      ? `（単価 ¥${unitAmount.toLocaleString('ja-JP')}、小計 ¥${(unitAmount * quantity).toLocaleString('ja-JP')}）` : '';
+    return `${String(product.title || '作品')} × ${quantity} ${price}`.trim();
   }).filter(Boolean);
   const formatYen = (value: number | null | undefined) => value == null ? '未確定' : `¥${value.toLocaleString('ja-JP')}`;
   const transport = createMailTransport();
   try {
     await transport.sendMail({
       from: `Medium large <${notificationRecipient}>`, to: email,
-      subject: `${isTest ? '[テスト] ' : ''}Medium large ご購入確認`,
+      subject: `${isTest ? '[テスト] ' : ''}MEDIUM LARGE ご購入確認`,
       text: [
         name ? `${name} 様` : 'ご購入者様', '',
-        isTest ? 'テスト決済が完了しました。' : 'Medium large の作品をご購入いただき、ありがとうございます。',
-        '', 'ご注文内容', ...lines,
+        ...(isTest ? ['※これはテスト決済の確認メールです。', ''] : []),
+        'MEDIUM LARGEです。', '',
+        'この度は、商品をご購入いただき誠にありがとうございます。', '',
+        'ご注文を確認いたしました。',
+        '現在、個人で作業を行っているため、発送までに1週間ほどお時間をいただいております。',
+        'お待たせしてしまい誠に申し訳ございません。', '',
+        '準備が整い次第、改めて発送のご連絡をいたします。', '',
+        'ご注文内容', ...lines,
         `送料 ${formatYen(session.metadata?.shipping_amount != null ? Number(session.metadata.shipping_amount) : null)}`,
         `お支払い合計 ${formatYen(session.amount_total)}`,
         `注文番号 ${session.id}`, '',
-        `お問い合わせ先 ${notificationRecipient}`, 'Medium large'
+        '何かご不明な点等ございましたら、下記までお気軽にご連絡ください。',
+        notificationRecipient, '',
+        '引き続き、どうぞよろしくお願いいたします。', '', 'MEDIUM LARGE'
       ].join('\n')
     });
   } finally {
