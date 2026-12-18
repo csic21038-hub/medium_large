@@ -290,6 +290,7 @@
           <p id="modal-price" class="text-lg font-medium"></p>
           <div id="modal-specs" class="text-sm text-neutral-600 space-y-1.5 border-t border-neutral-200 pt-4"></div>
           <p id="modal-description" class="text-sm text-neutral-600 leading-relaxed whitespace-pre-line"></p>
+          <p id="modal-concrete-note" class="hidden text-[11px] leading-relaxed text-neutral-500">※穴の開き方や色味に個体差があります。ご了承ください。</p>
         </div>
         <div class="space-y-3">
           <div id="modal-quantity-control" class="space-y-1">
@@ -697,6 +698,8 @@
       const description = document.getElementById('modal-description');
       description.textContent = p.description || '';
       description.classList.toggle('hidden', !p.description);
+      const isConcrete = /concrete|コンクリート/i.test([p.materialGroup, p.material_group, p.material, p.title].join(' ').normalize('NFKC'));
+      document.getElementById('modal-concrete-note').classList.toggle('hidden', !isConcrete);
       document.getElementById('modal-specs').innerHTML = `
         <p><span class="text-neutral-400 inline-block w-24">制作</span> Medium large</p>
         <p><span class="text-neutral-400 inline-block w-24">サイズ</span> ${escapeProductText(p.size)}</p>
