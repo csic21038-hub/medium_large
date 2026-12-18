@@ -412,7 +412,7 @@
       const date = document.createElement('h4');
       date.className = 'text-xs uppercase tracking-editorial font-medium';
       const [year, month] = row.month.split('-');
-      date.textContent = year + '年' + Number(month) + '月';
+      date.textContent = year + '.' + month;
       const description = document.createElement('p');
       description.className = 'whitespace-pre-line text-neutral-700';
       description.textContent = row.content;
