@@ -35,3 +35,9 @@ In the Stripe test environment, create a webhook endpoint at `https://nnqtlogxwd
 The editor's **Stripeテストカタログへ同期** button copies shop product names, descriptions, Supabase-hosted images, and JPY prices to Stripe's test-mode Product Catalog. Saving or deleting a shop item runs the same synchronization automatically. Deploy `supabase/functions/sync-stripe-catalog/index.ts` as the `sync-stripe-catalog` Edge Function; it verifies the signed-in Supabase admin and only accepts a Stripe test key. Unpublished or deleted items are archived in Stripe, while changed prices create a new Stripe Price and set it as the product's default. Supabase remains the editable source of truth.
 
 For a future live launch, create a separate live configuration and webhook, set `CHECKOUT_MODE=live`, and enable the public client only after the live flow is reviewed. Never put Stripe keys in `site-config.js` or any browser code.
+
+### 購入通知メール
+
+`stripe-webhook` は決済成功後に `medium.large0407@gmail.com` から同じアドレスへ作品名、個数、合計、注文番号を送信します。テスト決済の件名には `[テスト]` が付きます。Google アカウントで2段階認証を有効にし、[アプリ パスワード](https://myaccount.google.com/apppasswords)を作成してください。Supabase の Edge Functions の Secrets に `GMAIL_APP_PASSWORD` として登録します。通常のログインパスワードは使わず、秘密の値を Git に保存しないでください。
+
+送信に失敗した場合は注文を保存したうえで Webhook が再試行を要求します。送信済み日時を注文に記録し、同時送信を防ぐための一時的な送信予約も記録します。
