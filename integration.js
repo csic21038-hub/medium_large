@@ -248,7 +248,9 @@
     mono: "'Courier New', 'Noto Sans JP', monospace"
   };
   const fontLabels = { default: '現在の字体', sans: 'サンセリフ', serif: '明朝・セリフ', gothic: 'ゴシック', mono: '等幅' };
-  let typographySettings = { font: 'default', scale: 100, overrides: {} };
+  const fontWeights = { default: '', light: '300', regular: '400', bold: '700' };
+  const weightLabels = { default: '現在の設定', light: 'Light', regular: 'Regular', bold: 'Bold' };
+  let typographySettings = { font: 'default', weight: 'default', scale: 100, overrides: {} };
   const typographyOriginals = new Map();
   let typographyElements = new Map();
 
@@ -261,11 +263,13 @@
         if (!item || typeof item !== 'object' || key.length > 250) return;
         const size = Number(item.size);
         const font = Object.hasOwn(fontFamilies, item.font) ? item.font : 'default';
-        if ((size >= 8 && size <= 96) || font !== 'default') overrides[key] = { size: size >= 8 && size <= 96 ? size : null, font };
+        const weight = Object.hasOwn(fontWeights, item.weight) ? item.weight : 'default';
+        if ((size >= 8 && size <= 96) || font !== 'default' || weight !== 'default') overrides[key] = { size: size >= 8 && size <= 96 ? size : null, font, weight };
       });
     }
     return {
       font: Object.hasOwn(fontFamilies, parsed.font) ? parsed.font : 'default',
+      weight: Object.hasOwn(fontWeights, parsed.weight) ? parsed.weight : 'default',
       scale: Math.max(50, Math.min(200, Number(parsed.scale) || 100)),
       overrides
     };
@@ -286,6 +290,7 @@
     typographyOriginals.forEach((original, element) => {
       element.style.fontSize = original.size;
       element.style.fontFamily = original.font;
+      element.style.fontWeight = original.weight;
     });
     typographyOriginals.clear();
     typographyElements = new Map();
@@ -298,10 +303,12 @@
     elements.forEach((element, index) => {
       const key = typographyKey(element);
       typographyElements.set(key, { element, size: sizes[index] });
-      typographyOriginals.set(element, { size: element.style.fontSize, font: element.style.fontFamily });
+      typographyOriginals.set(element, { size: element.style.fontSize, font: element.style.fontFamily, weight: element.style.fontWeight });
       const override = settings.overrides[key];
       const font = override?.font && override.font !== 'default' ? override.font : settings.font;
       if (fontFamilies[font]) element.style.fontFamily = fontFamilies[font];
+      const weight = override?.weight && override.weight !== 'default' ? override.weight : settings.weight;
+      if (fontWeights[weight]) element.style.fontWeight = fontWeights[weight];
       if (override?.size) element.style.fontSize = override.size + 'px';
       else if (settings.scale !== 100) element.style.fontSize = sizes[index] * settings.scale / 100 + 'px';
     });
@@ -311,6 +318,10 @@
     return Object.entries(fontLabels).map(([key, label]) => '<option value="' + key + '"' + (key === selected ? ' selected' : '') + '>' + label + '</option>').join('');
   }
 
+  function weightOptions(selected) {
+    return Object.entries(weightLabels).map(([key, label]) => '<option value="' + key + '"' + (key === selected ? ' selected' : '') + '>' + label + '</option>').join('');
+  }
+
   function typographyEditor(content) {
     const settings = cleanTypography(content?.typography_settings);
     return `<section class="mb-6 border border-neutral-200 p-4">
@@ -318,10 +329,12 @@
       <p class="my-2 text-xs text-neutral-500">全体の字体とサイズを変更できます。表示中のページの文字は個別にも編集できます。</p>
       <form data-typography-form class="grid sm:grid-cols-2 gap-3">
         <label class="text-xs text-neutral-500">サイト全体の字体<select name="font" class="mt-1 w-full border px-2 py-2 text-sm">${fontOptions(settings.font)}</select></label>
+        <label class="text-xs text-neutral-500">サイト全体の太さ<select name="weight" class="mt-1 w-full border px-2 py-2 text-sm">${weightOptions(settings.weight)}</select></label>
         <label class="text-xs text-neutral-500">全体の文字サイズ（%）<input name="scale" type="number" min="50" max="200" value="${settings.scale}" required class="mt-1 w-full border px-2 py-2 text-sm" /></label>
         <label class="sm:col-span-2 text-xs text-neutral-500">個別に編集する文字<select name="target" class="mt-1 w-full border px-2 py-2 text-sm"><option value="">文字を選択</option></select></label>
         <label class="text-xs text-neutral-500">文字サイズ（px）<input name="size" type="number" min="8" max="96" class="mt-1 w-full border px-2 py-2 text-sm" /></label>
         <label class="text-xs text-neutral-500">個別の字体<select name="itemFont" class="mt-1 w-full border px-2 py-2 text-sm">${fontOptions('default')}</select></label>
+        <label class="text-xs text-neutral-500">個別の太さ<select name="itemWeight" class="mt-1 w-full border px-2 py-2 text-sm">${weightOptions('default')}</select></label>
         <button type="button" data-typography-reset class="border px-3 py-2 text-xs">選択した文字を全体設定に戻す</button>
         <button class="bg-black px-3 py-2 text-xs text-white">文字設定を保存</button>
       </form>
@@ -349,15 +362,17 @@
       const entry = typographyElements.get(key);
       form.elements.size.value = key ? String(override?.size || Math.round((entry?.size || 16) * typographyDraft.scale / 100)) : '';
       form.elements.itemFont.value = override?.font || 'default';
+      form.elements.itemWeight.value = override?.weight || 'default';
     };
     select.addEventListener('change', updateSelection);
     form.addEventListener('input', (event) => {
       if (event.target === select) return;
-      typographyDraft = cleanTypography({ ...typographyDraft, font: form.elements.font.value, scale: form.elements.scale.value });
+      typographyDraft = cleanTypography({ ...typographyDraft, font: form.elements.font.value, weight: form.elements.weight.value, scale: form.elements.scale.value });
       const key = select.value;
-      if (key && ['size', 'itemFont'].includes(event.target.name)) {
-        const size = Number(form.elements.size.value);
-        typographyDraft.overrides[key] = { size: size >= 8 && size <= 96 ? size : null, font: form.elements.itemFont.value };
+      if (key && ['size', 'itemFont', 'itemWeight'].includes(event.target.name)) {
+        const previous = typographyDraft.overrides[key] || {};
+        const size = event.target.name === 'size' ? Number(form.elements.size.value) : previous.size;
+        typographyDraft.overrides[key] = { size: size >= 8 && size <= 96 ? size : null, font: form.elements.itemFont.value, weight: form.elements.itemWeight.value };
       }
       applyTypography(typographyDraft);
     });
