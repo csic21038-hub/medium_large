@@ -292,9 +292,9 @@
           <p id="modal-description" class="text-sm text-neutral-600 leading-relaxed whitespace-pre-line"></p>
         </div>
         <div class="space-y-3">
-          <div id="modal-quantity-control" class="hidden space-y-1">
-            <label for="modal-quantity" class="block text-xs text-neutral-600">購入個数（各作品 最大5個）</label>
-            <select id="modal-quantity" class="w-full border border-neutral-300 px-3 py-2 text-sm"></select>
+          <div id="modal-quantity-control" class="space-y-1">
+            <label for="modal-quantity" id="modal-quantity-label" class="block text-xs text-neutral-600">購入個数</label>
+            <input id="modal-quantity" type="number" min="1" step="1" value="1" class="w-full border border-neutral-300 px-3 py-2 text-sm" />
             <p id="modal-quantity-note" class="text-xs text-neutral-500"></p>
           </div>
           <button id="modal-add-cart-btn" type="button" class="w-full bg-[#111111] text-white text-xs uppercase tracking-editorial py-3.5 hover:bg-neutral-800 transition-colors">
@@ -437,7 +437,7 @@
         try {
           const saved = JSON.parse(localStorage.getItem('medium-large-cart') || '[]');
           if (!Array.isArray(saved)) return [];
-          return saved.filter((item) => item && typeof item.id === 'string' && Number.isInteger(Number(item.qty)) && Number(item.qty) > 0 && Number(item.qty) <= 10)
+          return saved.filter((item) => item && typeof item.id === 'string' && Number.isSafeInteger(Number(item.qty)) && Number(item.qty) > 0)
             .map((item) => {
               const product = PRODUCTS.find((candidate) => candidate.id === item.id);
               const image = typeof item.image === 'string' && !item.image.startsWith('data:') ? item.image : product?.image || '';
@@ -598,26 +598,30 @@
     }
 
     function isEsqueLimitedProduct(product) {
-      return /esque/i.test(`${product?.title || ''} ${product?.id || ''}`) && productShippingSizeCm(product?.size) >= 30;
+      return /esque/i.test(`${product?.title || ''} ${product?.id || ''}`) && productShippingSizeCm(product?.size) > 30;
     }
 
     function productQuantityLimit(product) {
-      return isEsqueLimitedProduct(product) ? 5 : 10;
+      return isEsqueLimitedProduct(product) ? 5 : Infinity;
     }
 
     function updateProductQuantityControl(product) {
       const control = document.getElementById('modal-quantity-control');
-      const select = document.getElementById('modal-quantity');
+      const input = document.getElementById('modal-quantity');
+      const label = document.getElementById('modal-quantity-label');
       const note = document.getElementById('modal-quantity-note');
       const limited = isEsqueLimitedProduct(product);
-      control.classList.toggle('hidden', !limited);
-      if (!limited) return;
+      control.classList.remove('hidden');
       const inCart = state.cart.find(item => item.id === product.id)?.qty || 0;
-      const remaining = Math.max(0, 5 - inCart);
-      select.innerHTML = Array.from({ length: remaining }, (_, index) => `<option value="${index + 1}">${index + 1}個</option>`).join('');
-      select.disabled = remaining === 0 || product.status !== 'available' || product.shipping_mode === 'quote';
-      document.getElementById('modal-add-cart-btn').disabled = remaining === 0 || product.status !== 'available' || product.shipping_mode === 'quote' || productShippingSizeCm(product.size) > 90;
-      note.textContent = inCart ? `カートに${inCart}個あります。追加できるのはあと${remaining}個です。` : '各作品につき5個まで購入できます。';
+      const remaining = limited ? Math.max(0, 5 - inCart) : Infinity;
+      label.textContent = limited ? '購入個数（各作品 最大5個）' : '購入個数';
+      input.value = '1';
+      if (limited) input.max = String(remaining);
+      else input.removeAttribute('max');
+      const unavailable = remaining === 0 || product.status !== 'available' || product.shipping_mode === 'quote' || productShippingSizeCm(product.size) > 90;
+      input.disabled = unavailable;
+      document.getElementById('modal-add-cart-btn').disabled = unavailable;
+      note.textContent = limited ? (inCart ? `カートに${inCart}個あります。追加できるのはあと${remaining}個です。` : '各作品につき5個まで購入できます。') : '';
     }
 
     window.getCartShippingQuote = (cart, region) => {
@@ -665,8 +669,8 @@
       }
       const existing = state.cart.find(x => x.id === productId);
       const limit = productQuantityLimit(p);
-      if (!Number.isInteger(quantity) || quantity < 1 || (existing?.qty || 0) + quantity > limit) {
-        showToast(`この作品は${limit}個まで購入できます。`);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger((existing?.qty || 0) + quantity) || (existing?.qty || 0) + quantity > limit) {
+        showToast(Number.isFinite(limit) ? `この作品は${limit}個まで購入できます。` : '購入個数を正しく入力してください。');
         return;
       }
       if (existing) {
@@ -704,7 +708,6 @@
       addBtn.textContent = p.status === 'available' ? 'ADD TO CART' : 'COMING SOON';
       addBtn.disabled = p.status !== 'available' || quoteOnly;
       updateProductQuantityControl(p);
-      if (isEsqueLimitedProduct(p) && !document.getElementById('modal-quantity').options.length) addBtn.disabled = true;
       modal.classList.remove('hidden');
     }
 
@@ -798,7 +801,7 @@
 
     document.getElementById('modal-add-cart-btn').addEventListener('click', () => {
       const product = PRODUCTS.find(item => item.id === state.activeProductId);
-      if (product) addToCart(product.id, isEsqueLimitedProduct(product) ? Number(document.getElementById('modal-quantity').value) : 1);
+      if (product) addToCart(product.id, Number(document.getElementById('modal-quantity').value));
     });
 
     document.getElementById('cart-open-btn').addEventListener('click', () => {

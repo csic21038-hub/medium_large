@@ -40,7 +40,7 @@ function shippingSizeCm(size: string | null): number | null {
 
 function productQuantityLimit(product: { id: string; title: string; size: string | null }): number {
   const isEsque = /esque/i.test(`${product.title} ${product.id}`);
-  return isEsque && (shippingSizeCm(product.size) ?? 0) >= 30 ? 5 : 10;
+  return isEsque && (shippingSizeCm(product.size) ?? 0) > 30 ? 5 : Infinity;
 }
 
 function calculateShipping(products: Array<{ size: string | null }>, quantities: Map<string, number>, regionId: string) {
@@ -138,7 +138,7 @@ Deno.serve(async (request) => {
     for (const item of requested) {
       const id = typeof item?.id === 'string' ? item.id : '';
       const quantity = Number(item?.quantity);
-      if (!id || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+      if (!id || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger((quantities.get(id) || 0) + quantity)) {
         return Response.json({ error: 'Invalid cart item.' }, { status: 400, headers });
       }
       quantities.set(id, (quantities.get(id) || 0) + quantity);
