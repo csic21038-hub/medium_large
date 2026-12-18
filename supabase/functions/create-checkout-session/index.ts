@@ -183,6 +183,9 @@ Deno.serve(async (request) => {
     const randomLetters = Array.from({ length: 8 }, () => String.fromCharCode(97 + crypto.getRandomValues(new Uint8Array(1))[0] % 26)).join('');
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
+      custom_text: {
+        shipping_address: { message: '※メールが届かない場合は、迷惑メールフォルダをご確認ください' }
+      },
       line_items: lineItems,
       shipping_address_collection: { allowed_countries: shipping.countries || ['JP'] },
       shipping_options: shippingOptions,
