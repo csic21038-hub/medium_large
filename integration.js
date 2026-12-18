@@ -16,6 +16,7 @@
     { label: 'GET IN TOUCH', href: '#contact' }
   ];
   const defaultPageContent = {
+    typography_settings: '{}',
     home_announcement_1: 'MEDIUM LARGE — SCULPTURE & OBJECTS',
     home_announcement_2: '《ESQUE》 XL (1.8M) AVAILABLE',
     home_announcement_3: 'INQUIRIES: MEDIUM.LARGE0407@GMAIL.COM',
@@ -225,7 +226,7 @@
   function cleanPageContent(content) {
     const values = Object.fromEntries(Object.entries(defaultPageContent).map(([key, fallback]) => {
       const value = typeof content?.[key] === 'string' ? content[key] : fallback;
-      return [key, value.slice(0, ['home_hero_image_urls', 'shop_filter_options'].includes(key) ? 5000 : 1500)];
+      return [key, value.slice(0, key === 'typography_settings' ? 30000 : ['home_hero_image_urls', 'shop_filter_options'].includes(key) ? 5000 : 1500)];
     }));
     values.home_hero_height = String(Math.max(35, Math.min(100, Number.parseInt(values.home_hero_height, 10) || 70)));
     values.shop_image_width = String(Math.max(30, Math.min(100, Number.parseInt(values.shop_image_width, 10) || 100)));
@@ -237,6 +238,134 @@
       ]);
     }
     return values;
+  }
+
+  const fontFamilies = {
+    default: '',
+    sans: "'Inter', 'Noto Sans JP', sans-serif",
+    serif: "'Noto Serif JP', Georgia, serif",
+    gothic: "'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif",
+    mono: "'Courier New', 'Noto Sans JP', monospace"
+  };
+  const fontLabels = { default: '現在の字体', sans: 'サンセリフ', serif: '明朝・セリフ', gothic: 'ゴシック', mono: '等幅' };
+  let typographySettings = { font: 'default', scale: 100, overrides: {} };
+  const typographyOriginals = new Map();
+  let typographyElements = new Map();
+
+  function cleanTypography(value) {
+    let parsed = {};
+    try { parsed = typeof value === 'string' ? JSON.parse(value) : value || {}; } catch { /* Use defaults. */ }
+    const overrides = {};
+    if (parsed.overrides && typeof parsed.overrides === 'object') {
+      Object.entries(parsed.overrides).slice(0, 250).forEach(([key, item]) => {
+        if (!item || typeof item !== 'object' || key.length > 250) return;
+        const size = Number(item.size);
+        const font = Object.hasOwn(fontFamilies, item.font) ? item.font : 'default';
+        if ((size >= 8 && size <= 96) || font !== 'default') overrides[key] = { size: size >= 8 && size <= 96 ? size : null, font };
+      });
+    }
+    return {
+      font: Object.hasOwn(fontFamilies, parsed.font) ? parsed.font : 'default',
+      scale: Math.max(50, Math.min(200, Number(parsed.scale) || 100)),
+      overrides
+    };
+  }
+
+  function typographyKey(element) {
+    const anchor = element.closest('[id], [data-product-id]');
+    const parts = [];
+    for (let node = element; node && node !== anchor && node !== document.body; node = node.parentElement) {
+      const siblings = [...node.parentElement.children].filter((sibling) => sibling.tagName === node.tagName);
+      parts.unshift(node.tagName.toLowerCase() + ':' + siblings.indexOf(node));
+    }
+    const prefix = anchor?.id ? 'id:' + anchor.id : anchor?.dataset.productId ? 'product:' + anchor.dataset.productId : 'body';
+    return [prefix, ...parts].join('/');
+  }
+
+  function applyTypography(settings = typographySettings) {
+    typographyOriginals.forEach((original, element) => {
+      element.style.fontSize = original.size;
+      element.style.fontFamily = original.font;
+    });
+    typographyOriginals.clear();
+    typographyElements = new Map();
+    const elements = [...document.body.querySelectorAll('*')].filter((element) => {
+      if (element.closest('#editor-modal, #editor-open, #home-intro, svg, script, style, noscript')) return false;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName)) return element.type !== 'hidden';
+      return [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    });
+    const sizes = elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize) || 16);
+    elements.forEach((element, index) => {
+      const key = typographyKey(element);
+      typographyElements.set(key, { element, size: sizes[index] });
+      typographyOriginals.set(element, { size: element.style.fontSize, font: element.style.fontFamily });
+      const override = settings.overrides[key];
+      const font = override?.font && override.font !== 'default' ? override.font : settings.font;
+      if (fontFamilies[font]) element.style.fontFamily = fontFamilies[font];
+      if (override?.size) element.style.fontSize = override.size + 'px';
+      else if (settings.scale !== 100) element.style.fontSize = sizes[index] * settings.scale / 100 + 'px';
+    });
+  }
+
+  function fontOptions(selected) {
+    return Object.entries(fontLabels).map(([key, label]) => '<option value="' + key + '"' + (key === selected ? ' selected' : '') + '>' + label + '</option>').join('');
+  }
+
+  function typographyEditor(content) {
+    const settings = cleanTypography(content?.typography_settings);
+    return `<section class="mb-6 border border-neutral-200 p-4">
+      <h3 class="text-xs uppercase tracking-editorial font-medium">文字の大きさ・字体</h3>
+      <p class="my-2 text-xs text-neutral-500">全体の字体とサイズを変更できます。表示中のページの文字は個別にも編集できます。</p>
+      <form data-typography-form class="grid sm:grid-cols-2 gap-3">
+        <label class="text-xs text-neutral-500">サイト全体の字体<select name="font" class="mt-1 w-full border px-2 py-2 text-sm">${fontOptions(settings.font)}</select></label>
+        <label class="text-xs text-neutral-500">全体の文字サイズ（%）<input name="scale" type="number" min="50" max="200" value="${settings.scale}" required class="mt-1 w-full border px-2 py-2 text-sm" /></label>
+        <label class="sm:col-span-2 text-xs text-neutral-500">個別に編集する文字<select name="target" class="mt-1 w-full border px-2 py-2 text-sm"><option value="">文字を選択</option></select></label>
+        <label class="text-xs text-neutral-500">文字サイズ（px）<input name="size" type="number" min="8" max="96" class="mt-1 w-full border px-2 py-2 text-sm" /></label>
+        <label class="text-xs text-neutral-500">個別の字体<select name="itemFont" class="mt-1 w-full border px-2 py-2 text-sm">${fontOptions('default')}</select></label>
+        <button type="button" data-typography-reset class="border px-3 py-2 text-xs">選択した文字を全体設定に戻す</button>
+        <button class="bg-black px-3 py-2 text-xs text-white">文字設定を保存</button>
+      </form>
+    </section>`;
+  }
+
+  let typographyDraft;
+  function initializeTypographyEditor(content) {
+    const form = editorProducts.querySelector('[data-typography-form]');
+    if (!form) return;
+    typographyDraft = cleanTypography(content?.typography_settings);
+    const select = form.elements.target;
+    typographyElements.forEach(({ element }, key) => {
+      if (!element.getClientRects().length || getComputedStyle(element).visibility === 'hidden') return;
+      const label = (element.textContent || element.getAttribute('placeholder') || element.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 50);
+      if (!label) return;
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = label;
+      select.append(option);
+    });
+    const updateSelection = () => {
+      const key = select.value;
+      const override = typographyDraft.overrides[key];
+      const entry = typographyElements.get(key);
+      form.elements.size.value = key ? String(override?.size || Math.round((entry?.size || 16) * typographyDraft.scale / 100)) : '';
+      form.elements.itemFont.value = override?.font || 'default';
+    };
+    select.addEventListener('change', updateSelection);
+    form.addEventListener('input', (event) => {
+      if (event.target === select) return;
+      typographyDraft = cleanTypography({ ...typographyDraft, font: form.elements.font.value, scale: form.elements.scale.value });
+      const key = select.value;
+      if (key && ['size', 'itemFont'].includes(event.target.name)) {
+        const size = Number(form.elements.size.value);
+        typographyDraft.overrides[key] = { size: size >= 8 && size <= 96 ? size : null, font: form.elements.itemFont.value };
+      }
+      applyTypography(typographyDraft);
+    });
+    form.querySelector('[data-typography-reset]').addEventListener('click', () => {
+      if (select.value) delete typographyDraft.overrides[select.value];
+      updateSelection();
+      applyTypography(typographyDraft);
+    });
   }
 
   function cleanShopFilters(value) {
@@ -402,6 +531,8 @@
     if (phone) phone.href = `tel:${values.contact_phone.replace(/[^0-9+]/g, '')}`;
     const email = document.getElementById('content-contact_email');
     if (email) email.href = `mailto:${values.contact_email}`;
+    typographySettings = cleanTypography(values.typography_settings);
+    applyTypography();
   }
 
   function pageContentEditor(content = defaultPageContent, page = 'home') {
@@ -554,7 +685,8 @@
       description: '', status: 'preparing', is_published: true, material_group: activeShopFilters[0]?.id || ''
     }, true);
     const menuItems = cleanMenuItems(settings?.menu_items || defaultMenuItems);
-    editorProducts.innerHTML = `${pageContentEditor(settings?.page_content || {}, activePage)}
+    editorProducts.innerHTML = `${typographyEditor(settings?.page_content || {})}
+      ${pageContentEditor(settings?.page_content || {}, activePage)}
       <section class="mb-8 border border-neutral-200 p-4" aria-label="サイトメニューの編集">
         <h3 class="text-xs uppercase tracking-editorial font-medium">三本線メニューを編集</h3>
         <p class="my-2 text-xs text-neutral-500">表示名とリンク先を変更できます。ページへのリンクは ?page=home / shop / about / contact の形式で入力してください。</p>
@@ -579,6 +711,7 @@
       ${(data || []).map((product, index, products) => editorRow(product, false, index, products.length)).join('')}`;
     const homeContentForm = editorProducts.querySelector('[data-page-content][data-page-key="home"]');
     if (homeContentForm) renderHomeImageList(homeContentForm);
+    initializeTypographyEditor(settings?.page_content || {});
     updateBulkDeleteControls();
   }
 
@@ -890,6 +1023,28 @@
   });
 
   editorProducts.addEventListener('submit', async (event) => {
+    const typographyForm = event.target.closest('[data-typography-form]');
+    if (typographyForm) {
+      event.preventDefault();
+      const settings = cleanTypography(typographyDraft);
+      const { data: saved, error: readError } = await supabase.from('storefront_settings')
+        .select('page_content').eq('id', 'main').maybeSingle();
+      if (readError) {
+        statusEl.textContent = '文字設定を読み込めませんでした: ' + readError.message;
+        return;
+      }
+      const content = { ...(saved?.page_content || {}), typography_settings: JSON.stringify(settings) };
+      const { error } = await supabase.from('storefront_settings')
+        .update({ page_content: content, updated_at: new Date().toISOString() }).eq('id', 'main');
+      if (error) {
+        statusEl.textContent = '文字設定を保存できませんでした: ' + error.message;
+        return;
+      }
+      typographySettings = settings;
+      applyTypography();
+      statusEl.textContent = '文字の大きさと字体を保存しました。';
+      return;
+    }
     const contentForm = event.target.closest('[data-page-content]');
     if (contentForm) {
       event.preventDefault();
@@ -1161,6 +1316,15 @@
     window.location.assign(data.url);
   };
 
+  let typographyRefreshTimer;
+  new MutationObserver((mutations) => {
+    if (!mutations.some((mutation) => !mutation.target.parentElement?.closest('#editor-modal') && !mutation.target.closest?.('#editor-modal'))) return;
+    clearTimeout(typographyRefreshTimer);
+    typographyRefreshTimer = setTimeout(() => applyTypography(), 100);
+  }).observe(document.body, { childList: true, subtree: true });
+  editorModal.addEventListener('click', () => {
+    if (editorModal.classList.contains('hidden')) applyTypography();
+  });
   supabase.auth.onAuthStateChange(() => { void refreshEditor(); });
   void loadMenuItems();
   void loadProducts();
