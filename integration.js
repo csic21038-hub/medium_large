@@ -24,7 +24,7 @@
     home_hero_image_urls: '[]',
     home_hero_alt: 'Medium large — Landscape',
     home_hero_height: '70',
-    home_shop_heading: 'SHOP',
+    home_shop_heading: 'SHOP SCULPTURE&PRODUCTS',
     shop_image_width: '100',
     shop_image_height: '330',
     shop_filter_all: 'ALL',
